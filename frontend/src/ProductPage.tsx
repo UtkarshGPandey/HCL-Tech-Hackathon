@@ -1,11 +1,12 @@
 import type { ProductForecast, ProductOptions, Risks, WarehouseForecast } from "./api";
 import { useData } from "./api";
+import { askAddress, MAIN_QUESTION } from "./AskPage";
 import { addDays, day, describeEnd, percent, units } from "./format";
 import { OptionsSection } from "./OptionsSection";
 import { OrdersChart } from "./OrdersChart";
 import { goTo, Link } from "./router";
 import { SupplySection } from "./SupplySection";
-import { CertaintyRow, Headline, Loading, Num, Problem, Th } from "./ui";
+import { CertaintyRow, Headline, Loading, NextLink, Num, Problem, Th } from "./ui";
 
 export function ProductPage({ productId, risks }: { productId: string; risks: Risks }) {
   const result = useData<ProductForecast>(`/api/forecasts/${encodeURIComponent(productId)}`);
@@ -77,18 +78,10 @@ export function ProductPage({ productId, risks }: { productId: string; risks: Ri
         {priority && priority !== productId ? (
           <NextLink href={`/products/${priority}`}>Compare with {priority}</NextLink>
         ) : (
-          <NextLink href="/evidence">See how accurate this forecast is</NextLink>
+          <NextLink href={askAddress(MAIN_QUESTION)}>Ask about the whole situation</NextLink>
         )}
       </p>
     </>
-  );
-}
-
-function NextLink({ href, children }: { href: string; children: React.ReactNode }) {
-  return (
-    <Link href={href} className="inline-block rounded bg-petrol px-4 py-2 font-medium text-paper">
-      {children}
-    </Link>
   );
 }
 

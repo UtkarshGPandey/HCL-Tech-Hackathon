@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useData, type Risks } from "./api";
+import { AskPage } from "./AskPage";
 import { EvidencePage } from "./EvidencePage";
 import { day } from "./format";
 import { ProductPage } from "./ProductPage";
@@ -13,7 +14,7 @@ export function App() {
   const product = path.match(/^\/products\/([^/]+)$/)?.[1];
 
   useEffect(() => {
-    const page = product ?? (path === "/evidence" ? "Evidence" : null);
+    const page = product ?? ({ "/ask": "Ask", "/evidence": "Evidence" }[path] ?? null);
     document.title = page ? `${page} | Supply risk` : "Supply risk";
   }, [path, product]);
 
@@ -24,6 +25,7 @@ export function App() {
           <span className="py-2 text-lg font-semibold">Supply risk</span>
           <nav className="flex gap-6 self-stretch">
             <NavLink href="/" current={path === "/"}>Risk overview</NavLink>
+            <NavLink href="/ask" current={path === "/ask"}>Ask</NavLink>
             <NavLink href="/evidence" current={path === "/evidence"}>Evidence</NavLink>
           </nav>
           {risks.status === "ready" && (
@@ -39,6 +41,10 @@ export function App() {
     if (risks.status === "loading") return <Loading />;
     if (risks.status === "error") return <Problem message={risks.message} retry={risks.retry} />;
     if (path === "/") return <RiskOverview risks={risks.data} />;
+    if (path === "/ask") {
+      const question = new URLSearchParams(window.location.search).get("q")?.trim() ?? "";
+      return <AskPage key={question} question={question} priority={risks.data.priority_order?.product_id ?? null} />;
+    }
     if (path === "/evidence") return <EvidencePage />;
     if (product) return <ProductPage key={product} productId={product} risks={risks.data} />;
     return (

@@ -1,6 +1,5 @@
 <!doctype html>
-<!-- Source of hld.png. When a planned part is built, remove its "planned" class,
-     then take a new screenshot at 1920 x 1080. -->
+<!-- Source of hld.png. After a change, take a new screenshot at 1920 x 1080. -->
 <html lang="en">
 <meta charset="utf-8">
 <title>High-level design</title>
@@ -23,17 +22,12 @@
   .box section:nth-of-type(3) { top: 430px; }
   .box p { color: #17242d; }
   .tech { color: #52616b !important; }
-  .planned { border-style: dashed; border-color: #52616b; background: transparent; }
   .label { color: #52616b; background: #edf0f1; padding: 0 8px; }
   .stop { width: 250px; }
   .stop b { display: block; font-size: 24px; line-height: 30px; font-weight: 600; }
-  .legend { display: flex; gap: 28px; align-items: center; right: 60px; top: 36px; }
-  .legend i { display: inline-block; width: 34px; height: 20px; margin-right: 10px; vertical-align: -4px; border: 2px solid #17242d; background: #fff; }
-  .legend i.planned { border: 2px dashed #52616b; background: transparent; }
 </style>
 
 <h1>How the supply risk app works, end to end</h1>
-<div class="legend"><span><i></i>Working today</span><span><i class="planned"></i>Planned next</span></div>
 
 <div class="zone" style="left:60px;width:1266px">Calculated once, when the data is loaded <span>(about 4 seconds)</span></div>
 <div class="zone" style="left:1376px;width:484px">On every page view <span>(under 0.02 seconds)</span></div>
@@ -41,7 +35,6 @@
 <svg width="1920" height="1080" fill="none" stroke="#17242d" stroke-width="2.5">
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#17242d" stroke="none"/></marker>
-    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#52616b" stroke="none"/></marker>
   </defs>
   <g marker-end="url(#a)">
     <path d="M260 405H294"/>
@@ -49,6 +42,8 @@
     <path d="M852 405H886"/>
     <path d="M1150 405H1184"/>
     <path d="M1326 405H1374"/>
+    <path d="M1326 728H1374"/>
+    <path d="M1626 728H1660"/>
     <path d="M1019 606V638"/>
     <path d="M1150 728H1184"/>
     <path d="M421 208V172H1019V206"/>
@@ -56,10 +51,6 @@
     <path d="M1626 405H1660"/>
     <path d="M1643 405V271H1660"/>
     <path d="M1643 405V543H1660"/>
-  </g>
-  <g marker-end="url(#b)" stroke="#52616b" stroke-dasharray="7 6">
-    <path d="M1326 728H1374"/>
-    <path d="M1626 728H1660"/>
   </g>
   <!-- database -->
   <path d="M1186 232V804C1186 817 1217 828 1256 828S1326 817 1326 804V232" fill="#fff"/>
@@ -120,14 +111,14 @@
     <h3>Accuracy and data problems</h3><p class="tech">/api/evaluation, /api/data-issues</p>
   </section>
 </div>
-<div class="box planned" style="left:1376px;top:640px;width:250px;height:176px">
-  <h2>5. Answer questions</h2><p>Our numbers plus matching documents, each with its source. AI wording is optional.</p>
+<div class="box" style="left:1376px;top:640px;width:250px;height:176px">
+  <h2>5. Answer questions</h2><p class="tech">/api/ask</p><p>Joins our numbers with supplier messages, and shows every source.</p>
 </div>
 
 <div class="box" style="left:1662px;top:208px;width:198px;height:126px"><h2>Risk overview</h2><p>What will run out, and where?</p></div>
 <div class="box" style="left:1662px;top:344px;width:198px;height:126px"><h2>Product page</h2><p>How bad is it, and what can we do?</p></div>
 <div class="box" style="left:1662px;top:480px;width:198px;height:126px"><h2>Evidence</h2><p>Why should we trust this?</p></div>
-<div class="box planned" style="left:1662px;top:640px;width:198px;height:176px"><h2>Ask</h2><p>What do the numbers and documents say together?</p></div>
+<div class="box" style="left:1662px;top:640px;width:198px;height:176px"><h2>Ask</h2><p>What do the numbers and documents say together?</p></div>
 
 <div style="left:60px;top:884px;font-size:22px;line-height:28px;font-weight:600">Follow one product: P108</div>
 <div class="stop" style="left:60px;top:948px;width:210px"><b>0 in stock</b>in all 3 warehouses on 28 September</div>
@@ -136,5 +127,5 @@
 <div class="stop" style="left:888px;top:948px;width:430px"><b>867 short, Critical</b>and still the most short if open orders or weekly deliveries arrive</div>
 <div class="stop" style="left:1376px;top:948px"><b>First on the list</b>when the app opens</div>
 <div class="stop" style="left:1662px;top:948px;width:200px"><b>Planner decides</b>The app only advises</div>
-<div style="left:60px;top:1040px;color:#52616b">Screens: React and Tailwind CSS. Once installed, it all runs on one laptop without internet. 128 automated tests.</div>
+<div style="left:60px;top:1040px;color:#52616b">Screens: React and Tailwind CSS. Once installed, it all runs on one laptop without internet. 267 automated tests.</div>
 </html>

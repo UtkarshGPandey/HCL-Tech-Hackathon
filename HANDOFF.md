@@ -1,14 +1,14 @@
 # Handoff
 
 ## Status
-Stages 1 to 4 of 6 are built and working. Waiting for the user to review stage 4 before stage 5.
+Stages 1 to 5 of 6 are built and working. Waiting for the user to review stage 5 before stage 6.
 
 ## Done & Verified
 - Read the full challenge brief and all three workbook sheets.
 - Profiled data quality and ran a preliminary forecast backtest using temporary scripts outside the repo.
 - Wrote `IMPLEMENTATION_PLAN.md` on branch `feat/supply-intelligence` (from `d7db561`).
 - Wrote `ARCHITECTURE.md`, the beginner-friendly explanation for the ideation round.
-- Wrote `HLD.md` and `docs/hld.html` (source of `docs/hld.png`): one picture for the judges. Stage 5 is dashed; make it solid, and update the figures, once it is built.
+- Wrote `HLD.md` and `docs/hld.html` (source of `docs/hld.png`): one picture for the judges. Everything on it is built. Update the figures if they change.
 - Wrote `DESIGN.md`: stock runway, demo flow, colours, font and UI rules. Contrast and equal-width digits were checked.
 - **Stage 1 (tasks 1-2):**
   - `backend/app/`: `ingest.py` reads and validates, `checks.py` finds data problems, `risk.py` calculates shortages, `pipeline.py` runs it all, `api.py` serves it.
@@ -29,15 +29,18 @@ Stages 1 to 4 of 6 are built and working. Waiting for the user to review stage 4
   - Endpoints: `/api/options/{product}`, `/api/promise/{product}`. Tables: `options`, `next_steps`, `promise_limits`.
   - `frontend/src/OptionsSection.tsx` (in `ProductPage.tsx`): next steps, escalation note, options timeline, promise calculator.
   - Result: P101 promise by 4 Oct is 440 (WH-WEST), 519 (WH-SOUTH) or 757 (WH-NORTH) without the 814 doubtful units. Recomputed separately from stored stock and forecast.
-- 110 backend and 18 frontend tests pass. Checked in a browser at 1280 x 720, 1920 x 1080 and phone width.
+- **Stage 5 (task 6):**
+  - `backend/app/questions.py` reads the question (key phrases) and searches documents (TF-IDF). `answers.py` builds the answer from stored results. `text.py` has shared wording helpers.
+  - Endpoint: `/api/ask?question=`. Page: `/ask?q=`, in `frontend/src/AskPage.tsx`. The P101 page now leads to it, and it leads to Evidence.
+  - Result: 21 of 24 unseen questions read correctly, the other 3 declined. Right document in the top three for 21 of 22. Known miss: "Can the system place orders by itself?" (DOC-017).
+- 245 backend and 22 frontend tests pass. Checked in a browser at 1280 x 720, 1920 x 1080 and phone width.
 
 ## Remaining
-- [ ] User reviews stage 4, including the 7-day rule below
-- [ ] Stage 5: Ask page with cited answers (task 6)
+- [ ] User reviews stage 5, and confirms the 7-day rule below
 - [ ] Stage 6 in `IMPLEMENTATION_PLAN.md`, section 6. One stage at a time; stop for review after each
 
 ## Exact Next Step
-After the user approves stage 4: build stage 5 only, the Ask page (`POST /api/ask`, plan section 4.3).
+After the user approves stage 5: start stage 6 (tasks 7-9): polish, full run from a clean start, demo rehearsal.
 
 ## Architecture & Decisions
 - React + Tailwind, FastAPI, SQLite, no Docker (user decision, replaces the procedure default). App runs on port 8000; live reload uses 5173. Optional env vars are in `.env.example`.
@@ -65,6 +68,7 @@ make reset   # reload the demo data
 ```
 
 ## Blockers / Failed Attempts
+- Matching questions to example questions with TF-IDF read only 16 of 22 unseen questions correctly and was overconfident, so key phrases replaced it.
 - FastAPI can open and use a SQLite connection in different threads, which caused 500 errors in the browser. Fixed in `db.py`, with a test.
 - The Claude app's preview launcher cannot read `~/Documents` on this Mac. Start the server with `make start` instead.
 - Test runs print a harmless `httpx` deprecation warning.

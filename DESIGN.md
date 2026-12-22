@@ -38,8 +38,8 @@ Each screen answers one question and leads to the next.
 |---|---|---|---|
 | 1 | Risk overview | What will run out? | Select P108 |
 | 2 | P108 | How bad is it, and what can we do? | "Compare with P101" |
-| 3 | P101 | Can we keep the customer promise? | "Ask about this" |
-| 4 | Ask | What do the numbers and documents say together? | Select a source to read it |
+| 3 | P101 | Can we keep the customer promise? | "Ask about the whole situation" |
+| 4 | Ask | What do the numbers and documents say together? | "See how accurate this forecast is" |
 | 5 | Evidence | Why should we trust this? | End |
 
 P101's page shows every option on the same timeline, so the deadline problem is visible at a glance:

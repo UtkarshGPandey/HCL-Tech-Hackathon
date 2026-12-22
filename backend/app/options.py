@@ -11,6 +11,7 @@ import pandas as pd
 from app import config
 from app.checks import receipt_runs
 from app.ingest import Dataset
+from app.text import count, day, join, units
 
 URGENT = "An urgent transfer needs the logistics manager's approval."  # DOC-001
 MIN_PAST_ORDERS = 5  # fewer than this says little about how long a supplier takes
@@ -132,8 +133,8 @@ def _waiting(now: Situation, product: str) -> list[dict]:
     usual = mine[mine.source.isna()]
     if len(usual):
         found.append(_option(
-            now, "wait", f"Wait for {_count(len(usual), 'open order')}",
-            f"{_list(usual.po_id)}. Orders often arrive a little late and a little short.",
+            now, "wait", f"Wait for {count(len(usual), 'open order')}",
+            f"{join(usual.po_id)}. Orders often arrive a little late and a little short.",
             units=int(usual.ordered_units.sum()), first=usual.expected_by.min(), last=usual.expected_by.max()))
     return found
 
@@ -175,7 +176,7 @@ def _chase(now: Situation, product: str) -> list[dict]:
     if mine.empty:
         return []
     return [_option(
-        now, "chase", f"Chase {_count(len(mine), 'late or unconfirmed order')}",
+        now, "chase", f"Chase {count(len(mine), 'late or unconfirmed order')}",
         f"{_orders(mine)}. No date is known.",
         units=int(mine.ordered_units.sum()))]
 
@@ -205,7 +206,7 @@ def _next_steps(now: Situation, product: str, short: float, found: list[dict], d
     steps: list[tuple] = []
     if short > 0:
         by = now.day(config.SHORTAGE_DAYS)
-        steps.append((f"Escalate the {product} shortage today: about {short:,.0f} units by {_date(by)}.", "DOC-009"))
+        steps.append((f"Escalate the {product} shortage today: about {short:,.0f} units by {day(by)}.", "DOC-009"))
     for move in moves:
         if units := doubt.get((product, move["origin"])):
             steps.append((f"Count {product} at {move['origin']}. {units:,} units are doubtful.", "DOC-014"))
@@ -215,7 +216,7 @@ def _next_steps(now: Situation, product: str, short: float, found: list[dict], d
     for move in moves:
         if due is not None and move["in_time"] == "yes":
             send_by = due - pd.Timedelta(days=config.TRANSFER_DAYS)
-            steps.append((f"If a transfer from {move['origin']} is needed, send it by {_date(send_by)}.",
+            steps.append((f"If a transfer from {move['origin']} is needed, send it by {day(send_by)}.",
                           config.TRANSFER_SOURCE))
         elif due is None:
             steps.append((f"Ask for approval to move stock from {move['origin']}. It takes {config.TRANSFER_DAYS} days.",
@@ -249,7 +250,7 @@ def _promise_limits(now: Situation, product: str, doubt: dict) -> list[dict]:
                 keeps = config.TRANSFER_KEEPS_DAYS
                 row["transfer_max"] = sum(spare(now, p, keeps) for p in others)
                 row["transfer_sure"] = sum(spare(now, p, keeps, doubt.get(p, 0)) for p in others)
-                row["origins"] = _list([w for p, w in others if spare(now, (p, w), keeps)])
+                row["origins"] = join([w for p, w in others if spare(now, (p, w), keeps)])
                 row["send_by"] = now.day(ahead - config.TRANSFER_DAYS)
                 arrivals = [now.day(d) for d in range(config.TRANSFER_DAYS, ahead + 1)]
                 if all(day.day_of_week >= 5 for day in arrivals):
@@ -260,7 +261,7 @@ def _promise_limits(now: Situation, product: str, doubt: dict) -> list[dict]:
 
 def answer_promise(limit: dict, quantity: int) -> dict:
     """Can we promise this many units? Takes one row of promise_limits."""
-    due, warehouse = _date(pd.Timestamp(limit["due_by"])), limit["warehouse_id"]
+    due, warehouse = day(pd.Timestamp(limit["due_by"])), limit["warehouse_id"]
     sure, most = limit["own_sure"] + limit["transfer_sure"], limit["own_max"] + limit["transfer_max"]
     from_own = min(quantity, limit["own_sure"] if quantity <= sure else limit["own_max"])
     move = min(quantity - from_own, limit["transfer_max"])
@@ -268,7 +269,7 @@ def answer_promise(limit: dict, quantity: int) -> dict:
     if quantity <= limit["own_sure"]:
         status, answer = "yes", f"Yes. {warehouse} can supply {quantity:,} from its own stock."
     elif quantity <= sure:
-        status, answer = "transfer", f"Yes, by moving {_units(move)} from {limit['origins']}."
+        status, answer = "transfer", f"Yes, by moving {units(move)} from {limit['origins']}."
     elif quantity <= most:
         status, answer = "count", "Only if the doubtful stock is really there. Count it before promising."
         notes.append(f"Without the doubtful stock, we can promise {sure:,}.")
@@ -283,8 +284,8 @@ def answer_promise(limit: dict, quantity: int) -> dict:
             notes.append(f"Without the doubtful stock, it is {sure:,}.")
         notes.append("The rest would need a supplier delivery, and none has a firm date.")
     if move:
-        send = _date(pd.Timestamp(limit["send_by"]))
-        notes.append(f"Send {_units(move)} from {limit['origins']} by {send}. {URGENT}")
+        send = day(pd.Timestamp(limit["send_by"]))
+        notes.append(f"Send {units(move)} from {limit['origins']} by {send}. {URGENT}")
         if limit["weekend_source"]:
             notes.append(f"They would arrive at a weekend, so {warehouse} must agree first ({limit['weekend_source']}).")
     return {"status": status, "answer": answer, "notes": notes, "from_own_stock": from_own, "by_transfer": move,
@@ -297,21 +298,4 @@ def _cite(now: Situation, *sources: str) -> str:
 
 
 def _orders(undelivered: pd.DataFrame) -> str:
-    return _list(f"{po.po_id} ({po.supplier_id})" for po in undelivered.itertuples())
-
-
-def _date(day: pd.Timestamp) -> str:
-    return f"{day.day} {day:%b}"
-
-
-def _units(number: int) -> str:
-    return f"{number:,} unit{'' if number == 1 else 's'}"
-
-
-def _count(number: int, noun: str) -> str:
-    return f"{number} {noun}{'' if number == 1 else 's'}"
-
-
-def _list(items) -> str:
-    items = list(items)
-    return items[0] if len(items) == 1 else f"{', '.join(items[:-1])} and {items[-1]}" if items else ""
+    return join(f"{po.po_id} ({po.supplier_id})" for po in undelivered.itertuples())

@@ -140,17 +140,30 @@ The app never moves stock, buys or promises anything. A person decides.
 
 The planner asks: *"Which product is most at risk next week, what do suppliers say, and what can we do?"*
 
-The app takes the numbers from steps 2 to 4, finds the matching documents, and builds an answer in labelled parts:
+The app works in three steps:
+
+1. **Read the question.** It looks for key phrases, such as "at risk" or "promise", and picks out any product, quantity, warehouse and date. It shows how it read the question, so the planner can spot a mistake.
+2. **Collect the facts.** Numbers come from steps 2 to 4. Supplier messages about the product are added, newest first.
+3. **Build the answer** in labelled parts:
 
 | Part | Example |
 |---|---|
-| Confirmed | P108 has 0 units in all three warehouses (stock records, 28 Sep) |
-| Estimate | P108 will be about 867 units short in 7 days if nothing arrives |
-| Supplier says | S201 may be 8 to 12 days late on P101. Not final (DOC-004) |
-| Missing | No supplier message about P108. No quantity given for the P101 order |
-| Options | Taken from step 4, with sources |
+| Confirmed | P108 has no stock in any warehouse (stock records) |
+| Estimate | P108 could be about 867 units short by 5 Oct, likely 785 to 983 (forecast) |
+| Suppliers say | "Shipments may be delayed by 8 to 12 days. The notice is provisional..." (DOC-004) |
+| Options | Move stock from WH-NORTH, up to 1,254 units. Arrives 3 Oct (DOC-001) |
+| Gaps and conflicts | S206 says 4 to 9 days, but its past P101 orders took 7 to 13 |
 
-Every fact shows its source. Two of the 20 documents are out of date, and the app does not use them as evidence. One of them wrongly suggests a 2-day transfer.
+Every fact shows its source, and the planner can open the document beside the answer. We quote suppliers word for word, so nothing is lost or made up. Two of the 20 documents are out of date. The app names them but does not use them.
+
+It answers two kinds of question: what is at risk and what we can do, and how much P101 we can promise. For anything else, it says it can't answer and shows the closest documents.
+
+**Does it work?** We wrote our own test questions, so this is a small check:
+
+- **Reading the question:** on 24 new questions, it got 21 right. It said it couldn't answer the other 3, and never gave a wrong answer. We then added their wording.
+- **Finding documents:** the right one was in the top three for 21 of 22 questions.
+
+We first tried matching each question to the most similar example. It got only 16 of 22 new questions right, and it read "What time is it?" as a customer question. Key phrases were more reliable.
 
 This works without generative AI, so the same question always gets the same answer. If the organisers allow it, we can later add an AI model to make the wording more natural. It would not be allowed to change numbers or sources.
 
@@ -178,7 +191,7 @@ On every screen, solid means we are sure and hatched means we are not. Layout, c
 | Backend | Python, FastAPI | Python is strong for data work, and FastAPI connects it to the screens |
 | Database | SQLite | One file and nothing to install. Enough for about 3,300 rows |
 | Forecast | pandas, scikit-learn | Standard data and machine learning tools |
-| Document search | TF-IDF | Matches important words. Enough for 20 short documents |
+| Document search | TF-IDF (scikit-learn) | Matches important words. Enough for 20 short documents |
 
 With many users or live data, we would move to a bigger database such as PostgreSQL.
 

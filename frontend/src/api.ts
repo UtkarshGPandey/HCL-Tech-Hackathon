@@ -126,6 +126,31 @@ export interface PromiseAnswer {
   notes: string[];
 }
 
+export interface Fact {
+  text: string;
+  detail: string | null;
+  quote: string | null;
+  sources: { label: string; document_id: string | null; href: string | null }[];
+}
+
+export interface SourceDocument {
+  document_id: string;
+  document_type: string;
+  title: string;
+  effective_date: string;
+  product_or_supplier: string;
+  status: string;
+  document_text: string;
+}
+
+export interface AskAnswer {
+  read_as: string | null;
+  headline: string;
+  second: string | null;
+  parts: { name: string; meaning: string; facts: Fact[] }[];
+  documents: SourceDocument[];
+}
+
 export interface MethodScore {
   name: string;
   error: number;

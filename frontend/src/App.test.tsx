@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { forgetAnswers } from "./api";
 import { App } from "./App";
+import { askAddress, MAIN_QUESTION } from "./AskPage";
 import { addDays, day } from "./format";
 
 function supply(stock: number, short_units: number, level: string, lasts_through: string | null, weekly: object = {}) {
@@ -93,6 +94,27 @@ ANSWERS["/api/options/P101"] = {
   ],
   promise_limits: [{ warehouse_id: "WH-WEST", own_sure: 0, own_max: 0, transfer_sure: 440, transfer_max: 1254 }],
 };
+const askPath = (question: string) => `/api/ask?question=${encodeURIComponent(question)}`;
+const page = (label: string, href: string) => ({ label, href, document_id: null });
+const cite = (id: string) => ({ label: id, href: null, document_id: id });
+const paper = (id: string, title: string, status = "Current") => ({
+  document_id: id, title, status, document_type: "Supplier Notice", effective_date: "2026-09-25",
+  product_or_supplier: "P101 / S201", document_text: `Full text of ${id}.` });
+ANSWERS[askPath(MAIN_QUESTION)] = {
+  read_as: "Which product is most at risk, and what can we do?",
+  headline: "P108 is most at risk: about 140 units short by 5 Oct.", second: "P101 has the customer deadline.",
+  parts: [
+    { name: "Confirmed", meaning: "From records", facts: [
+      { text: "P108 has no stock in any warehouse.", detail: null, quote: null, sources: [page("Stock records", "/products/P108")] }] },
+    { name: "Suppliers say", meaning: "In their own words", facts: [
+      { text: "S201 delay notice, 25 Sep", detail: null, quote: "Shipments may be delayed.", sources: [cite("DOC-004")] }] },
+    { name: "Gaps and conflicts", meaning: "What is missing", facts: [
+      { text: "Not used, because it is out of date.", detail: null, quote: null, sources: [cite("DOC-013")] }] },
+  ],
+  documents: [paper("DOC-004", "S201 delay notice"), paper("DOC-013", "Old transfer policy", "Superseded")],
+};
+ANSWERS[askPath("Tell me a joke")] = {
+  read_as: null, headline: "We cannot answer that question.", second: "This page covers shortages.", parts: [], documents: [] };
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const serve = (changes: Record<string, unknown> = {}) => {
   const fake = vi.fn(async (path: string) => reply({ ...ANSWERS, ...changes }[path]));
@@ -214,6 +236,54 @@ test("promise calculator: explains a rejected request", async () => {
   await screen.findByText("Choose a date from 2026-09-29 to 2026-10-12.");
 });
 
+test("ask: starts with questions that work, and sends nothing until asked", async () => {
+  const fetched = serve();
+  open("/ask");
+  await heading("Ask about shortages or the P101 customer order");
+  expect(fetched.mock.calls.some(([path]) => path.startsWith("/api/ask"))).toBe(false);
+  fireEvent.click(screen.getByRole("link", { name: MAIN_QUESTION }));
+  await heading(/P108 is most at risk/);
+  screen.getByText("We read this as: Which product is most at risk, and what can we do?");
+  expect(screen.getByRole("link", { name: "Stock records" }).getAttribute("href")).toBe("/products/P108");
+});
+
+test("ask: selecting a source opens that document beside the answer", async () => {
+  serve();
+  open(askAddress(MAIN_QUESTION));
+  const source = await screen.findByRole("button", { name: "Read DOC-004" });
+  expect(screen.queryByText("Full text of DOC-004.")).toBeNull();
+  fireEvent.click(source);
+  screen.getByText("Full text of DOC-004.");
+  expect(source.getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(screen.getByRole("button", { name: "Read DOC-013" }));
+  screen.getByText("Out of date. Not used as evidence.");
+  expect(screen.queryByText("Full text of DOC-004.")).toBeNull(); // one at a time
+  await heading(/P108 is most at risk/); // the answer stays
+});
+
+test("ask: Enter asks a typed question, a question we cannot answer offers ones we can, and Back works", async () => {
+  serve();
+  open(askAddress(MAIN_QUESTION));
+  await heading(/P108 is most at risk/);
+  const box = screen.getByLabelText<HTMLTextAreaElement>("Your question");
+  expect(box.value).toBe(MAIN_QUESTION);
+  fireEvent.change(box, { target: { value: "  Tell me a joke " } });
+  fireEvent.keyDown(box, { key: "Enter" });
+  await heading("We cannot answer that question.");
+  expect(window.location.search).toBe("?q=Tell%20me%20a%20joke");
+  screen.getByRole("link", { name: "How much P101 can we promise the customer?" });
+  expect(screen.queryByText("Documents in this answer")).toBeNull();
+  window.history.back();
+  await heading(/P108 is most at risk/);
+});
+
+test("ask: shows why a question was rejected", async () => {
+  vi.stubGlobal("fetch", vi.fn(async (path: string) =>
+    path.startsWith("/api/ask") ? reply({ detail: "Type a question first." }, 422) : reply(ANSWERS[path])));
+  open("/ask?q=ab");
+  await screen.findByText("Type a question first.");
+});
+
 test("the demo path runs without dead ends, and Back works", async () => {
   const fetched = serve();
   open("/");
@@ -222,6 +292,9 @@ test("the demo path runs without dead ends, and Back works", async () => {
   expect(document.title).toBe("P108 | Supply risk");
   fireEvent.click(screen.getByRole("link", { name: "Compare with P101" }));
   await heading("P101 orders jumped about 70% in the last week.");
+  fireEvent.click(screen.getByRole("link", { name: "Ask about the whole situation" }));
+  await heading("P108 is most at risk: about 140 units short by 5 Oct.");
+  expect(document.title).toBe("Ask | Supply risk");
   fireEvent.click(screen.getByRole("link", { name: "See how accurate this forecast is" }));
   await heading("On past weeks, our forecast was off by about 12%.");
   expect(window.location.pathname).toBe("/evidence");

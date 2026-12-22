@@ -119,10 +119,10 @@ Risk levels: **Critical** = runs out within 2 days; **High** = within 7; **Watch
 ### 4.3 Planner answer
 A fixed pipeline, not an open-ended chatbot:
 
-1. Match the question to one of two supported types: overall risk and options, or P101 commitment. Otherwise say it is unsupported.
+1. Match the question to one of two supported types with key phrases: risk and options (for any product), or P101 commitment (with optional quantity, warehouse and date). Otherwise say it is unsupported and show the closest documents.
 2. Pull numbers from the stored forecast and risk run.
-3. Search documents with TF-IDF, filtered by product, supplier, status and date. Superseded documents appear only as "not used".
-4. Build the answer in labelled parts: **Confirmed**, **Estimate**, **Assumption**, **Contradiction or gap**, **Options**. Every fact links to a document ID, PO or data row.
+3. Add every current supplier message about the product, quoted in full, newest first. Superseded documents appear only as "not used". TF-IDF search is used only for unsupported questions, because ranking could hide an important notice.
+4. Build the answer in labelled parts: **Confirmed**, **Estimate**, **Suppliers say**, **Options**, **Gaps and conflicts**. Every fact links to a document or to the page that shows the records.
 
 Why this approach: with 20 short documents, vector databases and agents add risk without benefit, and the answer stays repeatable and testable. An LLM may later reword the finished answer. It stays off by default, must not change numbers or citations, and needs confirmation that external AI services are allowed.
 
@@ -149,7 +149,7 @@ frontend/src/        data/ (supplied files, unmodified)        docs/
 | `GET /api/forecasts/{product}` | History, forecast, range and cases for each warehouse; undelivered supplier orders |
 | `GET /api/options/{product}` | Options, next steps and promise limits. Empty for products with no shortage or priority order |
 | `GET /api/promise/{product}` | Can we promise this quantity, from this warehouse, by this date? Priority-order product only |
-| `POST /api/ask` | Cited answer |
+| `GET /api/ask?question=` | Cited answer. GET, because it only reads, and each answer then has its own address |
 | `GET /api/evaluation`, `GET /api/data-issues` | Quality evidence |
 
 **Screens:** (1) Risk overview, (2) Product situation (P101 and P108), (3) Ask, (4) Evidence: model results and data issues.
@@ -203,7 +203,7 @@ Build in stages, not all at once: **stage 1** = tasks 1-2, **stage 2** = task 3,
 | Shortage visibility | 4 | Unit tests: zero stock, exact cover, late PO, unconfirmed PO |
 | Actionable interpretation | 5, 6 | P101 and P108 options: dates, quantities, costs and approvals |
 | Evidence of quality | 3, 8 | WAPE, bias, range coverage, weak spots shown |
-| Trustworthy answer | 6 | About 12 test questions: right documents, valid citations, numbers match the database |
+| Trustworthy answer | 6 | 88 test questions for reading, 22 for document search; valid citations; numbers match the database |
 | Limitations stated | 6, 9 | Shown in the app and README |
 
 Also tested: malformed files, unknown products (404), invalid input (422), empty results, repeated import, missing database file, and UI -> API -> database end to end. Tests use a separate database. The brief sets no response-time target, so there is no formal load test.

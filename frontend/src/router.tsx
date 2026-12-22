@@ -1,15 +1,18 @@
 import { useEffect, useState, type AnchorHTMLAttributes, type MouseEvent } from "react";
 
-/** The current page address. Four pages do not need a routing library. */
+/** The current page address. A few pages do not need a routing library. */
 export function usePath(): string {
-  const [path, setPath] = useState(window.location.pathname);
+  const [address, setAddress] = useState(currentAddress);
   useEffect(() => {
-    const update = () => setPath(window.location.pathname);
+    const update = () => setAddress(currentAddress());
     window.addEventListener("popstate", update);
     return () => window.removeEventListener("popstate", update);
   }, []);
-  return path;
+  return address.split("?")[0]!;
 }
+
+// Includes the part after "?", so a new question also redraws the page.
+const currentAddress = () => window.location.pathname + window.location.search;
 
 export function goTo(path: string) {
   window.history.pushState(null, "", path);

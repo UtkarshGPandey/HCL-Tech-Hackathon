@@ -79,5 +79,18 @@ def test_supply_cases_match_the_pitch(database, monkeypatch):
         cited = " ".join(row["sources"] for row in found["options"] + found["next_steps"])
         assert "DOC-005" not in cited and "DOC-013" not in cited
 
+    def ask(question):
+        return client.get("/api/ask", params={"question": question}).json()
+
+    main = ask("Which product is most at risk next week, what do the latest supplier communications tell us, "
+               "and what practical options should we consider before the customer deadline?")
+    parts = {part["name"]: part["facts"] for part in main["parts"]}
+    assert main["headline"] == "P108 is most at risk: about 867 units short by 5 Oct."
+    assert [f["sources"][0]["document_id"] for f in parts["Suppliers say"]] == ["DOC-019", "DOC-011", "DOC-006", "DOC-004"]
+    assert [s["document_id"] for s in parts["Gaps and conflicts"][-1]["sources"]] == ["DOC-005", "DOC-013"]
+    assert "S206 says 4 to 9 days, but its past P101 orders took 7 to 13." in [f["text"] for f in parts["Gaps and conflicts"]]
+    assert ask("How much can we promise the customer?")["headline"] == (
+        "We can promise 440 to 757 units of P101 by 4 Oct, depending on the warehouse.")
+
     weekly = client.get("/api/evaluation").json()["weekly_deliveries"]
     assert (weekly["right"], weekly["checked"], round(weekly["size_error"], 2)) == (175, 180, 0.17)

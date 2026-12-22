@@ -10,7 +10,7 @@ from fastapi import Depends, FastAPI, HTTPException, Path, Query
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as NotFound
 
-from app import backtest, config, db, forecast, options, supply
+from app import answers, backtest, config, db, forecast, options, supply
 from app.checks import CATALOGUE
 
 app = FastAPI(title="Supply risk API")
@@ -210,6 +210,14 @@ def promise(
 def _known(conn: sqlite3.Connection, product: str) -> None:
     if not conn.execute("SELECT 1 FROM risk_results WHERE product_id = ?", (product,)).fetchone():
         raise HTTPException(404, f"Product {product} is not in the data.")
+
+
+@app.get("/api/ask")
+def ask(conn: Conn, question: Annotated[str, Query(max_length=300)]) -> dict:
+    """Answer a planning question from stored results and current documents, with a source for each fact."""
+    if len(question.strip()) < 3:
+        raise HTTPException(422, "Type a question first.")
+    return answers.answer(conn, question.strip(), risks(conn))
 
 
 @app.get("/api/evaluation")

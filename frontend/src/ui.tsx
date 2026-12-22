@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Link } from "./router";
 
 export function Loading() {
   return <p role="status">Loading results</p>;
@@ -17,6 +18,15 @@ export function Problem({ message, retry }: { message: string; retry: () => void
         Try again
       </button>
     </div>
+  );
+}
+
+/** Leads to the next screen in the demo. */
+export function NextLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link href={href} className="inline-block rounded bg-petrol px-4 py-2 font-medium text-paper">
+      {children}
+    </Link>
   );
 }
 
