@@ -1,0 +1,204 @@
+# Implementation Plan: Supply Chain Demand & Shortage Intelligence
+
+Status: **draft for approval, no application code written.** Planning date ("today") is **Mon 2026-09-28**, the last day in the data.
+
+Sources: the challenge brief (PDF, sections 1-8) and the dataset workbook (3 sheets). Figures below come from exploratory scripts run on the supplied workbook. They are preliminary until the tested pipeline reproduces them.
+
+## 1. Problem we will solve
+
+> For each product and warehouse, will stock cover the next 7 days, how sure are we, and what can the planner do before the P101 customer deadline?
+
+A planner gets a ranked shortage list, a P101 situation page, and a cited answer to the brief's business question. The system advises only. It never orders, transfers or promises anything (DOC-017).
+
+### Central finding
+
+The brief's story is about P101, but **P101 is not the product most at risk next week.**
+
+| | P101 (the story) | P108 (the data) |
+|---|---|---|
+| Stock on 28 Sep | 2,695 units | 0 in all three warehouses |
+| 7-day gap, no further receipts | 0 | about 865 units |
+| Main exposure | WH-WEST runs out in about 9 days, WH-SOUTH in about 12, if the surge holds | Already losing orders |
+| Supplier messages | Delay notice, no confirmed recovery date | **None supplied: a gap to report** |
+
+P109 (833), P107 (730) and P110 (710) are close behind. P109 falls to about 458 if its open POs due in 7 days arrive in full. The answer must therefore cover both: the largest projected shortage, and P101 as the named customer commitment.
+
+## 2. What the data says
+
+| Sheet | Contents |
+|---|---|
+| Demand_Inventory | 2,700 rows: 10 products x 3 warehouses x 90 days (1 Jul-28 Sep 2026) |
+| Supplier_Deliveries | 540 POs, 6 suppliers; 18 Open, 11 Unconfirmed |
+| Operational_Documents | 20 documents; 2 are Superseded (DOC-005, DOC-013) |
+
+### Data issues and how we treat them
+
+| Issue | Treatment |
+|---|---|
+| 37 missing `Customer_Orders` | Keep missing and flag. Never convert to 0. Exclude from scoring |
+| 283 stockout rows; sales trail orders by 8,688 units | Forecast `Customer_Orders`, not `Units_Sold` (DOC-010) |
+| 22 missing `Units_Received`; two imply receipts of 217 and 240 units | Show the implied value and flag it. Do not silently correct it (DOC-014) |
+| PO deliveries and ledger receipts do not reconcile: no same-day quantity match; 68,582 vs 74,973 units in total | Ledger closing stock is the stock position. POs inform future supply only. Never add delivered POs to stock |
+| PO10381: 89 units marked delivered to WH-WEST on 28 Sep, but no ledger receipt that day | Flag for physical check |
+| P101 WH-NORTH gained at least 90 units a day for 8 days (21-28 Sep) without matching POs | Verify the "spare" stock before relying on a transfer |
+
+### Brief vs data
+
+| Brief says | Data shows | Treatment |
+|---|---|---|
+| Orders up 40% | About +40% to +50% by warehouse (last 14 days vs prior 28); about +70% (last 7 vs prior 28) | Show both windows |
+| S201 supplies 35% of components | 22.6% of P101 ordered units overall; 32.1% for orders since 30 Aug | Show as a contradiction; use PO data for calculations |
+| Alternative costs 25% more | S206 at INR 537.50 vs 430.00 | Confirmed |
+| Order due within 7 days | DOC-012 gives **no quantity, warehouse or exact date** | Report how much can be promised; ask for the missing facts |
+
+## 3. P101 options before the deadline
+
+DOC-012 is dated 27 Sep, so we read the deadline as no later than **Sun 4 Oct** (assumption).
+
+| Option | Timing | Evidence and catch |
+|---|---|---|
+| Serve from local stock | Now | After 7 days of surge-level demand, spare is about 100 units at WH-WEST and 181 at WH-SOUTH |
+| Transfer from WH-NORTH | 5 calendar days: about Sat 3 Oct | Holds 1,888 units. Verify stock and keep a local buffer (DOC-001, 007). Weekend arrival at WH-SOUTH needs coordination (DOC-008) |
+| Wait for S201 | PO10471 (142 units): 29 Sep-3 Oct. PO10271 (102 units): 9-13 Oct | Promised date plus the provisional 8-12 day delay (DOC-004). No firm date (DOC-011) |
+| Buy from S206 | 4-9 days after PO acceptance | INR 107.50 more per unit. Not safe for the deadline (DOC-019). Past P101 lead time was 7-13 days. Needs approval (DOC-003, 017) |
+
+Likely recommendation: verify WH-NORTH stock and the order quantity today, prepare a transfer, and hold S206 as a contingency. DOC-013's two-day transfer is superseded and must never be used.
+
+## 4. Method
+
+### 4.1 Demand forecast
+Forecast daily orders for 7 days for each of the 30 product/warehouse pairs, then total them. Also run 14 days for P101, because its supplier delay reaches past day 7.
+
+Preliminary backtest: 9 rolling 7-day windows, all products. WAPE is total absolute error divided by total demand; lower is better.
+
+| Model | WAPE, all | WAPE, P101 |
+|---|---|---|
+| Smoothing x weekday | **11.7%** | 24.2% |
+| Gradient boosting | 12.1% | 24.0% |
+| Poisson regression | 12.1% | **22.8%** |
+| 7-day average | 13.6% | 24.0% |
+| Same day last week | 15.0% | 28.6% |
+
+- **Default: smoothing x weekday.** The ML models are close but do not beat it overall. We keep them as challengers and report this openly.
+- **Every model under-forecasts P101** (bias -8% to -14%), because the surge starts in the final week. For a detected surge, use the recent 7-day level and show three cases: fades, holds, grows.
+- Ranges come from backtest errors on 7-day totals. We will report how often actuals fall inside them.
+- Promotions: P101 is flagged as promoted on 27-28 Sep, no future calendar is supplied, and there is no overall uplift in the data. Not used as a driver; stated as a limitation.
+
+### 4.2 Shortage risk
+`gap = max(0, forecast demand - closing stock - counted supply)`, calculated day by day so late arrivals do not hide an earlier stockout.
+
+| Supply case | What counts |
+|---|---|
+| Conservative (used for ranking) | Stock on hand only |
+| Expected | Plus Open POs, adjusted for supplier lateness, fill rate and notices |
+| Routine | Conservative plus the usual weekly ledger receipts; sensitivity check only |
+
+Expected and Routine are never added together, to avoid double counting. Unconfirmed POs never count. Overdue Open POs are shown but do not count without a new date, except S201 P101 orders, which use the DOC-004 range.
+
+Risk levels: **Critical** = runs out within 2 days; **High** = within 7; **Watch** = within 14; **OK** = later. Thresholds are our assumption and live in configuration. Rank by gap units, then by value.
+
+### 4.3 Planner answer
+A fixed pipeline, not an open-ended chatbot:
+
+1. Match the question to one of two supported types: overall risk and options, or P101 commitment. Otherwise say it is unsupported.
+2. Pull numbers from the stored forecast and risk run.
+3. Search documents with TF-IDF, filtered by product, supplier, status and date. Superseded documents appear only as "not used".
+4. Build the answer in labelled parts: **Confirmed**, **Estimate**, **Assumption**, **Contradiction or gap**, **Options**. Every fact links to a document ID, PO or data row.
+
+Why this approach: with 20 short documents, vector databases and agents add risk without benefit, and the answer stays repeatable and testable. An LLM may later reword the finished answer. It stays off by default, must not change numbers or citations, and needs confirmation that external AI services are allowed.
+
+## 5. Architecture
+
+Team defaults, trimmed: **React + Tailwind**, **FastAPI**, **PostgreSQL**, run with Docker Compose. No Redis, message queue or separate ML service.
+
+```
+Workbook -> import and checks -> PostgreSQL -> forecast -> risk -> answer -> API -> UI
+```
+
+```
+backend/app/{ingest,forecast,risk,knowledge,api}/   backend/tests/
+frontend/src/        data/ (supplied files, unmodified)        docs/
+docker-compose.yml   .env.example   Makefile
+```
+
+**Tables:** `demand_inventory`, `purchase_orders`, `documents`, `data_issues`, `analysis_runs`, `forecasts`, `risk_results`, `backtest_results`.
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/health` | Health check |
+| `GET /api/risks` | Ranked risks, with filters and supply case |
+| `GET /api/forecasts/{product}/{warehouse}` | History, forecast and range |
+| `GET /api/situation/P101` | Options, timeline, promise calculator |
+| `POST /api/ask` | Cited answer |
+| `GET /api/evaluation`, `GET /api/data-issues` | Quality evidence |
+
+**Screens:** (1) Risk overview, (2) P101 situation, (3) Ask, (4) Evidence: model results and data issues.
+
+**No login in the core build.** The brief has no user roles and the app takes no business actions. This departs from the procedure's auth default. If we add decision recording, backend-enforced planner and approver roles come with it.
+
+## 6. Build order
+
+| # | Task | Needs | Size | Done when |
+|---|---|---|---|---|
+| 1 | Compose, database, import, data checks | - | M | Row counts are 2,700 / 540 / 20; known issues are listed; re-import adds no duplicates |
+| 2 | **First full flow:** simple forecast -> risk -> API -> risk table | 1 | M | Browser shows the ranked list from the database |
+| 3 | Backtest, chosen model, ranges, surge cases | 2 | M | Results reproduce with one command; no future data in training |
+| 4 | Day-by-day risk with three supply cases | 2 | M | Hand-calculated examples pass |
+| 5 | P101 options and promise calculator | 4 | M | Dates and quantities match section 3 |
+| 6 | Document search and cited answers | 4, 5 | M | Business question answered; superseded documents not used as evidence |
+| 7 | Finish four screens and all UI states | 3-6 | M | Loading, empty, error and success states work |
+| 8 | Full tests, clean start, demo reset | 7 | S | One command each; run from a fresh start |
+| 9 | README, HLD, API notes, demo script | 8 | S | All four brief deliverables covered |
+
+### Six-hour checkpoints
+
+| By | Must be working | If late |
+|---|---|---|
+| 1:15 | Tasks 1-2 | Drop Docker for the web app; run it locally |
+| 2:45 | Tasks 3-4 | Keep the default model; drop the ML challengers from the UI |
+| 4:00 | Tasks 5-6 | Support only the main business question |
+| 5:00 | Tasks 7-8, then **feature freeze** | Merge Evidence into the overview |
+| 5:30 | Task 9 and one full rehearsal | - |
+| 6:00 | Demo | - |
+
+**Only if ahead:** LLM rewording, decision recording with roles, CSV export.
+
+## 7. Requirements and tests
+
+| Brief outcome | Tasks | Check |
+|---|---|---|
+| Demand insight | 3 | Backtest vs baselines; leakage test |
+| Shortage visibility | 4 | Unit tests: zero stock, exact cover, late PO, unconfirmed PO |
+| Actionable interpretation | 5, 6 | P101 dates, quantities, costs and approvals |
+| Evidence of quality | 3, 8 | WAPE, bias, range coverage, weak spots shown |
+| Trustworthy answer | 6 | About 12 test questions: right documents, valid citations, numbers match the database |
+| Limitations stated | 6, 9 | Shown in the app and README |
+
+Also tested: malformed files, unknown products (404), invalid input (422), empty results, repeated import, database unavailable, and UI -> API -> database end to end. Tests use a separate database. The brief sets no response-time target, so there is no formal load test.
+
+## 8. Risks
+
+| Risk | Response |
+|---|---|
+| Judges expect P101 as the answer | Lead with the comparison in section 1 and show the evidence |
+| Only 7 days of surge data | Show cases and ranges, not one confident number |
+| Conservative ranking overstates gaps if normal receipts continue | Show the Routine case beside it |
+| Docker was not running when checked | Start Docker Desktop before task 1 |
+| Time overrun | Checkpoints and cut list above |
+
+## 9. Assumptions
+
+1. Today is 28 Sep 2026, and closing stock that day is available.
+2. Unmet orders are lost, not backordered.
+3. The P101 customer order is **additional** to forecast demand (the cautious choice).
+4. WH-NORTH keeps 14 days of forecast demand as its buffer, because DOC-007 gives no number.
+5. S201's 8-12 day delay applies to its open P101 POs, counted from the promised date.
+
+## 10. Questions for the organisers
+
+None of these blocks tasks 1-4.
+
+1. What are the P101 order's quantity, warehouse and exact due date?
+2. Are external AI services allowed, and may the supplied data be sent to them?
+3. May the supplied files be committed to our Git repository? Until confirmed, they stay out of Git.
+4. Are there scoring weights or a required submission format?
