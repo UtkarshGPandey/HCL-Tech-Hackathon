@@ -60,6 +60,10 @@ CREATE TABLE analysis_run (
     dataset_sha256 TEXT NOT NULL,
     created_at TEXT NOT NULL
 );
+CREATE TABLE settings (
+    name TEXT PRIMARY KEY,               -- planning rules used for these results
+    value INTEGER NOT NULL
+);
 CREATE TABLE forecasts (
     product_id TEXT NOT NULL,
     warehouse_id TEXT NOT NULL,
@@ -235,3 +239,8 @@ def connect_readonly(path: Path) -> sqlite3.Connection:
     conn = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     return conn
+
+
+def settings(conn: sqlite3.Connection) -> dict[str, int]:
+    """The planning rules these results were calculated with, which may differ from today's environment."""
+    return {row["name"]: row["value"] for row in conn.execute("SELECT name, value FROM settings")}

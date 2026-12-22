@@ -1,7 +1,7 @@
 # Handoff
 
 ## Status
-Stages 1 to 5 of 6 are built and working. Waiting for the user to review stage 5 before stage 6.
+All six stages are built and working. Waiting for the user to review stage 6 and rehearse the demo.
 
 ## Done & Verified
 - Read the full challenge brief and all three workbook sheets.
@@ -33,17 +33,24 @@ Stages 1 to 5 of 6 are built and working. Waiting for the user to review stage 5
   - `backend/app/questions.py` reads the question (key phrases) and searches documents (TF-IDF). `answers.py` builds the answer from stored results. `text.py` has shared wording helpers.
   - Endpoint: `/api/ask?question=`. Page: `/ask?q=`, in `frontend/src/AskPage.tsx`. The P101 page now leads to it, and it leads to Evidence.
   - Result: 21 of 24 unseen questions read correctly, the other 3 declined. Right document in the top three for 21 of 22. Known miss: "Can the system place orders by itself?" (DOC-017).
-- 245 backend and 22 frontend tests pass. Checked in a browser at 1280 x 720, 1920 x 1080 and phone width.
+- **Stage 6 (tasks 7-9):**
+  - The 7 and 14 day stock rules are settings (`PROMISE_KEEPS_DAYS`, `TRANSFER_KEEPS_DAYS` in `.env`). The `settings` table saves the values used, so screens always match the results.
+  - Ask answer shortened from 3.4 to 2.5 screens: one column, and a document opens below the fact that cites it. Evidence lists what we assumed.
+  - Wide tables use `TableBox` in `ui.tsx`, so the keyboard can scroll them on phones.
+  - `README.md` covers the brief's deliverables 1 and 4, `docs/DEMO.md` covers 3, and `docs/API.md` lists the API.
+  - Clean start checked: copied the shareable files to an empty folder, then `make setup`, `make test` and `make start` worked. The demo script ran without problems at 1280 x 720 and 1920 x 1080 with outside requests blocked. Every page passes automated accessibility checks (axe) at projector and phone size. A second computer and a real rehearsal are still to do.
+- 251 backend and 22 frontend tests pass. Checked in a browser at 1280 x 720, 1920 x 1080 and phone width.
 
 ## Remaining
-- [ ] User reviews stage 5, and confirms the 7-day rule below
-- [ ] Stage 6 in `IMPLEMENTATION_PLAN.md`, section 6. One stage at a time; stop for review after each
+- [ ] User reviews stage 6
+- [ ] Run it on the second laptop as a backup, and rehearse the demo twice with `docs/DEMO.md`
+- [ ] Only if the user asks: AI wording for answers (off by default, needs the organisers' permission)
 
 ## Exact Next Step
-After the user approves stage 5: start stage 6 (tasks 7-9): polish, full run from a clean start, demo rehearsal.
+Fix anything the user finds in review or rehearsal. Do not add features.
 
 ## Architecture & Decisions
-- React + Tailwind, FastAPI, SQLite, no Docker (user decision, replaces the procedure default). App runs on port 8000; live reload uses 5173. Optional env vars are in `.env.example`.
+- React + Tailwind, FastAPI, SQLite, no Docker (user decision, replaces the procedure default). App runs on port 8000; live reload uses 5173. Optional settings are in `.env.example`; `make` reads them from `.env`.
 - Consult the user before any decision that affects the idea.
 - Planning date is 2026-09-28. Forecast `Customer_Orders`, not `Units_Sold`.
 - P108 has the largest projected 7-day gap; P101 is the named customer commitment. Report both (user decision).
@@ -52,7 +59,7 @@ After the user approves stage 5: start stage 6 (tasks 7-9): polish, full run fro
 - P101 cases (user decision): fades = normal in 7 days, holds = last week's level, grows = another 40%. For a product that jumped, fades and grows are its range.
 - Risk levels at 2, 7 and 14 days (user decision). Supplier orders promised by today do not count without a new date.
 - P108 (867) and P109 (838) are close until open orders are counted: P109 then falls to 525.
-- A warehouse keeps 14 days of high-case orders before a transfer out (user decision). It keeps 7 days before a promise from its own stock (my assumption, not yet confirmed).
+- A warehouse keeps 14 days of high-case orders before a transfer out (user decision). It keeps 7 days before a promise from its own stock (user decision). Both are presented as assumptions that can be changed in settings.
 - No login in the core build; LLM rewording is optional, added last and off by default (user decision).
 - Skills: the eight original project skills, plus `frontend-design` from `anthropics/skills` (commit `c82f95b`, Apache 2.0). Follow it and `DESIGN.md` for all UI work. Other optional skills in the procedure are not installed.
 - The app stores one set of results. Each `make data` replaces it in one step; a failed load keeps the old results.
@@ -62,7 +69,7 @@ After the user approves stage 5: start stage 6 (tasks 7-9): polish, full run fro
 ## Run & Test Commands
 ```bash
 make setup   # once
-make start   # load data, build, open http://localhost:8000
+make start   # load data, build, open http://localhost:8000 (PORT=8001 if it is busy)
 make test    # all tests
 make reset   # reload the demo data
 ```

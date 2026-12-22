@@ -1,12 +1,12 @@
 """The Ask page: what a question means, which documents match, and what the answer says."""
 
-import sqlite3
 from datetime import date
 
 import pytest
 
 from app import pipeline, questions
 from app.config import ROOT
+from app.ingest import read_workbook
 from tests.test_options import DOCS
 
 MAIN = ("Which product is most at risk next week, what do the latest supplier communications tell us, and what practical "
@@ -180,10 +180,16 @@ def test_question_text_is_never_run_or_repeated(ask):
     assert body["headline"].startswith("P108") and "script" not in str(body)
 
 
-REAL = ROOT / "data" / "supply.db"
+DATASET = ROOT / "data" / "supply_chain_dataset.xlsx"
 
 
-@pytest.mark.skipif(not REAL.exists(), reason="needs the supplied workbook, loaded with make data")
+@pytest.fixture(scope="module")
+def real_documents():
+    documents = read_workbook(DATASET).documents
+    return documents.rename(columns=str.lower).to_dict("records")
+
+
+@pytest.mark.skipif(not DATASET.is_file(), reason="supplied dataset not present")
 @pytest.mark.parametrize("question, expected", [
     ("What is the transfer policy?", "DOC-001"), ("What did S201 say?", "DOC-004"), ("What did S201 say?", "DOC-011"),
     ("Who can approve a purchase at a premium?", "DOC-017"), ("How should we escalate a shortage?", "DOC-009"),
@@ -194,9 +200,6 @@ REAL = ROOT / "data" / "supply.db"
     ("How much stock must WH-NORTH keep back?", "DOC-007"), ("When receipts don't match shipments?", "DOC-014"),
     ("What time is it?", None), ("What is 12 times 7?", None), ("Tell me a joke", None), ("Who won the cricket match?", None),
 ])
-def test_document_search(question, expected):
-    conn = sqlite3.connect(f"file:{REAL}?mode=ro", uri=True)
-    conn.row_factory = sqlite3.Row
-    found = questions.closest_documents(question, [dict(row) for row in conn.execute("SELECT * FROM documents")])
-    conn.close()
+def test_document_search(real_documents, question, expected):
+    found = questions.closest_documents(question, real_documents)
     assert (expected in [d["document_id"] for d in found]) if expected else found == []

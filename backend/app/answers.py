@@ -6,7 +6,7 @@ Every fact names its source. Supplier messages are quoted, not reworded, and no 
 import sqlite3
 from datetime import date, timedelta
 
-from app import config, forecast, options, questions
+from app import config, db, forecast, options, questions
 from app.questions import Question
 from app.text import count, dates, day, join, units
 
@@ -97,6 +97,9 @@ class _Writer:
         if len(limits) > 1:
             self._add("Estimate", "The warehouses share the same spare stock, so these cannot be added together.",
                       (f"{product} promise limits", f"/products/{product}"))
+        rules = db.settings(self.conn)
+        self._add("Estimate", f"We assume each warehouse keeps at least {rules['PROMISE_KEEPS_DAYS']} days of its own forecast, "
+                  f"and {rules['TRANSFER_KEEPS_DAYS']} days before it sends stock to another.", ("Our assumptions", "/evidence"))
         return self._finish(read_as, headline, self._cover(), [product])
 
     def no_answer(self, headline: str, search: str = "") -> dict:

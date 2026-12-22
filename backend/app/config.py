@@ -1,4 +1,4 @@
-"""Settings and planning assumptions. Paths can be changed with environment variables."""
+"""Settings and planning assumptions. The ones read from the environment are listed in .env.example."""
 
 import os
 from pathlib import Path
@@ -7,17 +7,35 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def dataset_path() -> Path:
-    return Path(os.environ.get("DATASET_PATH", ROOT / "data" / "supply_chain_dataset.xlsx"))
+    return ROOT / (os.environ.get("DATASET_PATH") or "data/supply_chain_dataset.xlsx")
 
 
 def database_path() -> Path:
-    return Path(os.environ.get("DATABASE_PATH", ROOT / "data" / "supply.db"))
+    return ROOT / (os.environ.get("DATABASE_PATH") or "data/supply.db")
 
 
 # Shortages are measured over the next 7 days. Forecasts run to 14 so we can see
 # when stock lasting longer than a week runs out.
 SHORTAGE_DAYS = 7
 FORECAST_DAYS = 14
+
+# How much stock a warehouse keeps for its own customers, in days of its own high orders. The
+# documents ask for a buffer but give no number, so these are the team's assumptions.
+#   PROMISE_KEEPS_DAYS   before we promise its stock to a priority order
+#   TRANSFER_KEEPS_DAYS  before it sends stock to another warehouse
+PLANNING_RULES = {"PROMISE_KEEPS_DAYS": 7, "TRANSFER_KEEPS_DAYS": 14}
+
+
+def planning_rules() -> dict[str, int]:
+    """The rules to use when results are calculated. They are saved with the results."""
+    rules = {}
+    for name, usual in PLANNING_RULES.items():
+        text = os.environ.get(name, "").strip() or str(usual)
+        if not (text.isascii() and text.isdigit() and int(text) <= FORECAST_DAYS):
+            raise ValueError(f"{name} must be a whole number of days from 0 to {FORECAST_DAYS}, not {text}.")
+        rules[name] = int(text)
+    return rules
+
 
 # A level applies when stock lasts fewer than this many days. Agreed with the team; not from the brief.
 RISK_LEVELS = [("Critical", 2), ("High", 7), ("Watch", 14)]
@@ -31,11 +49,9 @@ SUPPLIER_OFFERS = {("S206", "P101"): {"days": (4, 9), "premium": 0.25, "sources"
 NO_FIRM_DATE = {("S201", "P101"): ["DOC-011"]}
 PURCHASE_RULES = ["DOC-003", "DOC-017"]
 
-# Moving stock between warehouses. A warehouse keeps this many days of high orders before it
-# sends any out. Agreed with the team, because DOC-007 asks for a buffer but gives no number.
+# Moving stock between warehouses.
 TRANSFER_DAYS = 5
 TRANSFER_SOURCE = "DOC-001"
-TRANSFER_KEEPS_DAYS = 14
 STOCK_RULES = {"WH-NORTH": "DOC-007", "WH-WEST": "DOC-020"}
 WEEKDAY_ONLY = {"WH-SOUTH": "DOC-008"}
 

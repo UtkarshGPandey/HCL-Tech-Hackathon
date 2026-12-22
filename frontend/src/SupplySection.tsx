@@ -1,6 +1,6 @@
 import type { ProductRisk, Risks, UndeliveredOrder } from "./api";
 import { addDays, day, units } from "./format";
-import { Th } from "./ui";
+import { TableBox, Th } from "./ui";
 
 /** How the shortage changes if deliveries arrive, and which supplier orders that counts. */
 export function SupplySection({ product, risks, orders }: {
@@ -17,7 +17,7 @@ export function SupplySection({ product, risks, orders }: {
       <p className="mt-1 text-slate">
         Shortage by {day(weekEnd)} in three separate cases. They are never added together, because they may be the same goods.
       </p>
-      <div className="mt-3 overflow-x-auto bg-paper px-5 pb-2">
+      <TableBox label="If deliveries arrive" className="mt-3">
         <table className="w-full min-w-[46rem] border-collapse">
           <thead className="border-b-2 border-ink align-top text-slate">
             <tr>
@@ -53,13 +53,13 @@ export function SupplySection({ product, risks, orders }: {
             </tr>
           </tbody>
         </table>
-      </div>
+      </TableBox>
 
       <h3 className="mt-6 text-lg font-medium">Supplier orders not yet received</h3>
       {orders.length === 0 ? (
         <p className="mt-1 text-slate">There are none for {product.product_id}.</p>
       ) : (
-        <div className="mt-2 overflow-x-auto bg-paper px-5 pb-2">
+        <TableBox label="Supplier orders not yet received" className="mt-2">
           <table className="w-full min-w-[56rem] border-collapse">
             <thead className="border-b-2 border-ink text-slate">
               <tr>
@@ -86,7 +86,7 @@ export function SupplySection({ product, risks, orders }: {
               ))}
             </tbody>
           </table>
-        </div>
+        </TableBox>
       )}
     </section>
   );

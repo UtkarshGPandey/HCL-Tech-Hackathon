@@ -26,6 +26,7 @@ class Situation:
     high: pd.DataFrame  # daily orders if demand is high, one column per product and warehouse
     short: pd.Series  # units short this week if nothing arrives, by product and warehouse
     undelivered: pd.DataFrame
+    rules: dict[str, int]  # config.planning_rules()
 
     @property
     def stock(self) -> pd.Series:
@@ -100,7 +101,7 @@ def _transfers(now: Situation, product: str, short: pd.Series, doubt: dict) -> l
     found = []
     for warehouse in short.index:
         pair = (product, warehouse)
-        units = spare(now, pair, config.TRANSFER_KEEPS_DAYS)
+        units = spare(now, pair, now.rules["TRANSFER_KEEPS_DAYS"])
         if units <= 0:
             continue
         notes, sources = [], [config.TRANSFER_SOURCE]
@@ -234,20 +235,20 @@ def _next_steps(now: Situation, product: str, short: float, found: list[dict], d
 def _promise_limits(now: Situation, product: str, doubt: dict) -> list[dict]:
     """For each warehouse and date: units we could promise, from its own stock and by transfer.
 
-    "Sure" leaves out doubtful stock. Usual customers keep at least a week of high orders.
+    "Sure" leaves out doubtful stock. A warehouse always keeps enough to last to the due date.
     """
     rows = []
     warehouses = list(now.stock[product].index)
     for warehouse in warehouses:
         others = [(product, w) for w in warehouses if w != warehouse]
         for ahead in range(1, config.FORECAST_DAYS + 1):
-            keep = max(config.SHORTAGE_DAYS, ahead)
+            keep = max(now.rules["PROMISE_KEEPS_DAYS"], ahead)
             pair = (product, warehouse)
             row = {"product_id": product, "warehouse_id": warehouse, "due_by": now.day(ahead),
                    "own_max": spare(now, pair, keep), "own_sure": spare(now, pair, keep, doubt.get(pair, 0)),
                    "transfer_max": 0, "transfer_sure": 0, "origins": "", "send_by": None, "weekend_source": None}
             if ahead >= config.TRANSFER_DAYS:
-                keeps = config.TRANSFER_KEEPS_DAYS
+                keeps = now.rules["TRANSFER_KEEPS_DAYS"]
                 row["transfer_max"] = sum(spare(now, p, keeps) for p in others)
                 row["transfer_sure"] = sum(spare(now, p, keeps, doubt.get(p, 0)) for p in others)
                 row["origins"] = join([w for p, w in others if spare(now, (p, w), keeps)])

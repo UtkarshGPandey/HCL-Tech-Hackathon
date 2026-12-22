@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "./router";
 
 export function Loading() {
@@ -17,6 +17,23 @@ export function Problem({ message, retry }: { message: string; retry: () => void
       >
         Try again
       </button>
+    </div>
+  );
+}
+
+/** Holds a wide table. On a narrow screen it scrolls sideways, and the keyboard can then reach it. */
+export function TableBox({ label, className = "", children }: { label: string; className?: string; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [scrolls, setScrolls] = useState(false);
+  useEffect(() => {
+    const check = () => setScrolls(!!box.current && box.current.scrollWidth > box.current.clientWidth);
+    check();
+    window.addEventListener("resize", check);
+    return () => window.removeEventListener("resize", check);
+  }, []);
+  return (
+    <div ref={box} {...(scrolls && { tabIndex: 0, role: "region", "aria-label": label })} className={`overflow-x-auto bg-paper px-5 pb-2 ${className}`}>
+      {children}
     </div>
   );
 }

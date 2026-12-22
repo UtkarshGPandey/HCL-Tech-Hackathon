@@ -169,6 +169,7 @@ export interface Evaluation {
     range: { inside: number; checked: number };
   }[];
   weekly_deliveries: { right: number; checked: number; size_error: number };
+  assumptions: { text: string; setting: string | null }[];
 }
 
 export interface DataIssue {

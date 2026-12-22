@@ -1,13 +1,17 @@
 """A tiny workbook with known answers, so tests never need or touch the real data."""
 
+import os
 import shutil
 
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from app import pipeline
+from app import config, pipeline
 from app.api import app
+
+for name in config.PLANNING_RULES:  # tests use the usual rules, whatever is set in .env
+    os.environ.pop(name, None)
 
 # 13 full weeks, so every weekday appears equally often
 DAYS = pd.date_range(end="2026-09-28", periods=91).strftime("%Y-%m-%d")

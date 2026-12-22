@@ -65,6 +65,7 @@ const ANSWERS: Record<string, unknown> = {
   "/api/evaluation": {
     weeks: ["2026-08-18", "2026-09-22"], range_share: 0.8, range: { inside: 140, checked: 180 },
     weekly_deliveries: { right: 175, checked: 180, size_error: 0.17 },
+    assumptions: [{ text: "Each warehouse keeps at least 7 days.", setting: "PROMISE_KEEPS_DAYS" }, { text: "Due by 4 Oct.", setting: null }],
     methods: [score("Ours", 0.116), score("Poisson regression (ML)", 0.121)],
     jumped: [{ product_id: "P101", ratio: 1.71, range: { inside: 0, checked: 3 }, methods: [
       { name: "Poisson regression (ML)", error: 0.214, bias: 0, last_week_error: 0.335 },
@@ -247,17 +248,19 @@ test("ask: starts with questions that work, and sends nothing until asked", asyn
   expect(screen.getByRole("link", { name: "Stock records" }).getAttribute("href")).toBe("/products/P108");
 });
 
-test("ask: selecting a source opens that document beside the answer", async () => {
+test("ask: selecting a source opens that document below its fact", async () => {
   serve();
   open(askAddress(MAIN_QUESTION));
   const source = await screen.findByRole("button", { name: "Read DOC-004" });
   expect(screen.queryByText("Full text of DOC-004.")).toBeNull();
   fireEvent.click(source);
   screen.getByText("Full text of DOC-004.");
-  expect(source.getAttribute("aria-pressed")).toBe("true");
+  expect(source.getAttribute("aria-expanded")).toBe("true");
+  expect(source.closest("li")!.textContent).toContain("Full text of DOC-004.");
   fireEvent.click(screen.getByRole("button", { name: "Read DOC-013" }));
   screen.getByText("Out of date. Not used as evidence.");
-  expect(screen.queryByText("Full text of DOC-004.")).toBeNull(); // one at a time
+  fireEvent.click(source);
+  expect(screen.queryByText("Full text of DOC-004.")).toBeNull(); // selecting it again closes it
   await heading(/P108 is most at risk/); // the answer stays
 });
 
@@ -272,7 +275,7 @@ test("ask: Enter asks a typed question, a question we cannot answer offers ones 
   await heading("We cannot answer that question.");
   expect(window.location.search).toBe("?q=Tell%20me%20a%20joke");
   screen.getByRole("link", { name: "How much P101 can we promise the customer?" });
-  expect(screen.queryByText("Documents in this answer")).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Read DOC/ })).toBeNull();
   window.history.back();
   await heading(/P108 is most at risk/);
 });
@@ -347,6 +350,8 @@ test("evidence: reports weak spots as well as strengths, and data problems", asy
   screen.getByText(/our error was 38%, and none of its 3 warehouses landed in the likely range/);
   screen.getByText("P101 WH-SOUTH, 26 Sep");
   screen.getByText(/on the day we expected in 175 of 180 past checks/);
+  expect(screen.getAllByText("Can be changed in the settings file.")).toHaveLength(1);
+  screen.getByText("Due by 4 Oct.");
 });
 
 test("explains a failure and recovers on retry", async () => {

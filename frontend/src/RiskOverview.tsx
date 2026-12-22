@@ -3,7 +3,7 @@ import type { Level, PriorityOrder, ProductRisk, Risks } from "./api";
 import { addDays, day, describeEnd, units } from "./format";
 import { Link } from "./router";
 import { RunwayBar, RunwayDates, RunwayLegend } from "./Runway";
-import { Headline, Th } from "./ui";
+import { Headline, TableBox, Th } from "./ui";
 
 const LEVEL_STYLE: Record<Level, string> = {
   Critical: "font-semibold text-red",
@@ -61,7 +61,7 @@ export function RiskOverview({ risks }: { risks: Risks }) {
       </div>
       <p className="mt-1 text-slate">{supply.meaning} {describeSupply(top, products, supply.id)}</p>
 
-      <div className="mt-2 overflow-x-auto bg-paper px-5 pb-2">
+      <TableBox label="Stock runway" className="mt-2">
         <table className="w-full min-w-[56rem] border-collapse">
           <caption className="sr-only">
             How long stock lasts by product and warehouse. {supply.name}. Largest shortage first.
@@ -90,7 +90,7 @@ export function RiskOverview({ risks }: { risks: Risks }) {
             />
           ))}
         </table>
-      </div>
+      </TableBox>
 
       <div className="mt-3 space-y-1 text-slate">
         <RunwayLegend

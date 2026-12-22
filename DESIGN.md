@@ -61,7 +61,7 @@ The 4 Oct deadline is our assumption, and the screen says so.
 
 - Results are calculated before the demo, so pages open without a long wait.
 - The selected product stays selected on every screen.
-- A source document opens beside the answer, so the planner does not lose their place.
+- A source document opens right below the fact that cites it, so the planner does not lose their place.
 - Every screen has its own web address, so refresh and Back work.
 - Nothing jumps while loading.
 - Fonts are stored in the app. The core demo needs no internet.

@@ -222,7 +222,7 @@ Also tested: malformed files, unknown products (404), invalid input (422), empty
 1. Today is 28 Sep 2026, and closing stock that day is available.
 2. Unmet orders are lost, not backordered.
 3. The P101 customer order is **additional** to forecast demand (the cautious choice).
-4. A warehouse keeps 14 days of orders before a transfer out (agreed with the user, because DOC-007 gives no number), and 7 days for its usual customers before a promise from its own stock (not yet confirmed). Both use the high case: "grows" for P101, the top of the range for others.
+4. A warehouse keeps 14 days of orders before a transfer out (agreed with the user, because DOC-007 gives no number), and 7 days for its usual customers before a promise from its own stock (also agreed). Both can be changed in settings. Both use the high case: "grows" for P101, the top of the range for others.
 5. S201's 8-12 day delay applies to its open P101 POs, counted from the promised date.
 
 ## 10. Questions for the organisers

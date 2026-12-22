@@ -1,7 +1,7 @@
 import { useData, type DataIssue, type Evaluation } from "./api";
 import { DataProblems } from "./DataProblems";
 import { day, percent } from "./format";
-import { Headline, Loading, Num, Problem, Th } from "./ui";
+import { Headline, Loading, Num, Problem, TableBox, Th } from "./ui";
 
 export function EvidencePage() {
   const evaluation = useData<Evaluation>("/api/evaluation");
@@ -35,7 +35,7 @@ function Accuracy({ result }: { result: Evaluation }) {
         orders. The first of those weeks began on {day(weeks[0]!)}.
       </p>
 
-      <div className="mt-4 overflow-x-auto bg-paper px-5 py-2">
+      <TableBox label="Average error of each method" className="mt-4 pt-2">
         <table className="w-full min-w-[46rem] border-collapse">
           <caption className="sr-only">Average error of each forecasting method, best first</caption>
           <thead className="border-b-2 border-ink align-bottom text-slate">
@@ -60,7 +60,7 @@ function Accuracy({ result }: { result: Evaluation }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </TableBox>
 
       <div className="mt-8 grid gap-x-12 gap-y-6 md:grid-cols-2">
         <div>
@@ -101,6 +101,14 @@ function Accuracy({ result }: { result: Evaluation }) {
           </ul>
         </div>
       </div>
+
+      <h2 className="mt-8 text-xl font-medium">What we assumed</h2>
+      <p className="mt-1 text-slate">The supplied data does not say, so we chose these.</p>
+      <ul className="mt-2 list-disc space-y-2 pl-5">
+        {result.assumptions.map((a) => (
+          <li key={a.text}>{a.text}{a.setting && <span className="text-slate"> Can be changed in the settings file.</span>}</li>
+        ))}
+      </ul>
     </section>
   );
 }

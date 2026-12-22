@@ -44,6 +44,37 @@ def test_transfer_keeps_14_days_and_meets_the_deadline(results):
     assert move["sources"] == "DOC-001, DOC-007"
 
 
+def test_planning_rules_can_be_changed(results, client, monkeypatch):
+    monkeypatch.setenv("PROMISE_KEEPS_DAYS", "9")
+    monkeypatch.setenv("TRANSFER_KEEPS_DAYS", " 10 ")
+    body = results()
+    monkeypatch.setenv("PROMISE_KEEPS_DAYS", "3")  # changed after the results were calculated
+    assert by_kind(body)["transfer"]["units"] == 400  # 500 - 100
+    west = next(x for x in body["promise_limits"] if x["warehouse_id"] == "WH-WEST")
+    assert (west["own_sure"], west["transfer_sure"]) == (5, 400)  # 95 - 90
+    assert client.get("/api/options/P101").json()["keeps_days"] == {"own": 9, "transfer": 10}
+    asked = client.get("/api/ask", params={"question": "How much can we promise?"}).json()
+    assert "keeps at least 9 days of its own forecast, and 10 days before" in str(asked)
+    assumed = client.get("/api/evaluation").json()["assumptions"]
+    assert "at least 9 days" in assumed[0]["text"] and "keeps 10 days" in assumed[1]["text"]
+
+
+def test_a_short_rule_still_keeps_enough_to_the_due_date(results, monkeypatch):
+    monkeypatch.setenv("PROMISE_KEEPS_DAYS", "0")
+    west = next(x for x in results()["promise_limits"] if x["warehouse_id"] == "WH-WEST")
+    assert west["own_sure"] == 35  # due in 6 days, so 95 - 60
+
+
+@pytest.mark.parametrize("value", ["15", "-1", "7.5", "a week"])
+def test_a_bad_planning_rule_stops_the_load(sheets, save, database, monkeypatch, capsys, value):
+    monkeypatch.setenv("DATASET_PATH", str(save(sheets)))
+    monkeypatch.setenv("DATABASE_PATH", str(database))
+    monkeypatch.setenv("PROMISE_KEEPS_DAYS", value)
+    assert pipeline.main() == 1
+    assert f"PROMISE_KEEPS_DAYS must be a whole number of days from 0 to 14, not {value}." in capsys.readouterr().err
+    assert not database.exists()
+
+
 def test_no_transfer_when_every_warehouse_is_short(results):
     body = results("P108")
     move = by_kind(body)["transfer"]

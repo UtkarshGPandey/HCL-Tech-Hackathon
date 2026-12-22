@@ -12,6 +12,7 @@ from starlette.exceptions import HTTPException as NotFound
 
 from app import answers, backtest, config, db, forecast, options, supply
 from app.checks import CATALOGUE
+from app.text import day
 
 app = FastAPI(title="Supply risk API")
 NOT_READY = "No results yet. Run `make data`, then reload."
@@ -174,14 +175,14 @@ def product_options(conn: Conn, product: Product) -> dict:
     def rows(sql: str, *values) -> list[dict]:
         return [dict(row) for row in conn.execute(sql, (product, *values))]
 
-    order = config.PRIORITY_ORDER
+    order, rules = config.PRIORITY_ORDER, db.settings(conn)
     return {
         "product_id": product,
         "options": rows("SELECT * FROM options WHERE product_id = ? ORDER BY position"),
         "next_steps": rows("SELECT step, sources FROM next_steps WHERE product_id = ? ORDER BY position"),
         "promise_limits": rows(
             "SELECT * FROM promise_limits WHERE product_id = ? AND due_by = ? ORDER BY warehouse_id DESC", order["due_by"]),
-        "keeps_days": {"own": config.SHORTAGE_DAYS, "transfer": config.TRANSFER_KEEPS_DAYS},
+        "keeps_days": {"own": rules["PROMISE_KEEPS_DAYS"], "transfer": rules["TRANSFER_KEEPS_DAYS"]},
     }
 
 
@@ -250,7 +251,23 @@ def evaluation(conn: Conn) -> dict:
         "jumped": jumped,
         "weekly_deliveries": {
             "right": run["weekly_right"], "checked": run["weekly_checked"], "size_error": run["weekly_size_error"]},
+        "assumptions": _assumptions(conn),
     }
+
+
+def _assumptions(conn: sqlite3.Connection) -> list[dict]:
+    """What the supplied data does not say, so we had to choose."""
+    rules, order = db.settings(conn), config.PRIORITY_ORDER
+    levels = ", ".join(f"{name} under {days}" for name, days in config.RISK_LEVELS)
+    return [
+        {"text": f"Each warehouse keeps at least {rules['PROMISE_KEEPS_DAYS']} days of its own forecast before we promise "
+                 "its stock to a priority order.", "setting": "PROMISE_KEEPS_DAYS"},
+        {"text": f"It keeps {rules['TRANSFER_KEEPS_DAYS']} days before it sends stock to another warehouse. Both rules plan "
+                 "for high orders.", "setting": "TRANSFER_KEEPS_DAYS"},
+        {"text": f"The {order['product_id']} priority order is due by {day(date.fromisoformat(order['due_by']))}, and comes "
+                 "on top of the orders we forecast.", "setting": None},
+        {"text": f"Risk levels, in days of stock: {levels}.", "setting": None},
+    ]
 
 
 def _range_check(conn: sqlite3.Connection, where: str = "", values: tuple = ()) -> dict:

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useData, type Option, type ProductOptions, type ProductRisk, type PromiseAnswer, type Risks } from "./api";
 import { addDays, day, daysBetween, units } from "./format";
 import { RunwayDates } from "./Runway";
-import { Th } from "./ui";
+import { TableBox, Th } from "./ui";
 
 const IN_TIME = { yes: "Yes", maybe: "Not certain", no: "No" };
 
@@ -24,7 +24,7 @@ export function OptionsSection({ data, risk, risks }: { data: ProductOptions; ri
       <p className="mt-1 text-slate">
         Solid bars are set by company policy, and hatched bars are only likely. A person must approve any transfer, purchase or promise.
       </p>
-      <div className="mt-3 overflow-x-auto bg-paper px-5 pb-2">
+      <TableBox label="Options" className="mt-3">
         <table className="w-full min-w-[62rem] border-collapse">
           <thead className="border-b-2 border-ink align-bottom text-slate">
             <tr className="text-left">
@@ -58,7 +58,7 @@ export function OptionsSection({ data, risk, risks }: { data: ProductOptions; ri
             ))}
           </tbody>
         </table>
-      </div>
+      </TableBox>
       {order && <p className="mt-2 text-slate">The dashed line is the {day(order.due_by)} deadline{order.due_by_is_assumed && ", which is our assumption"}.</p>}
 
       {order && data.promise_limits.length > 0 && <PromiseCheck data={data} due={order.due_by} risks={risks} />}
@@ -128,7 +128,7 @@ function EscalationNote({ risk, risks }: { risk: ProductRisk; risks: Risks }) {
 function PromiseCheck({ data, due, risks }: { data: ProductOptions; due: string; risks: Risks }) {
   const [question, setQuestion] = useState<string | null>(null);
   const limits = data.promise_limits;
-  const field = "mt-1 block rounded border border-slate bg-paper px-2 py-1";
+  const field = "mt-1 block h-9 rounded border border-slate bg-paper px-2";
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -140,8 +140,8 @@ function PromiseCheck({ data, due, risks }: { data: ProductOptions; due: string;
     <>
       <h2 className="mt-8 text-xl font-medium">How much can we promise?</h2>
       <p className="mt-1 text-slate">
-        The order's quantity and warehouse are not in the data, so enter them here. Every warehouse keeps {data.keeps_days.own} days of
-        stock for its usual customers, and {data.keeps_days.transfer} days before it sends any out, even if orders rise.
+        The order's quantity and warehouse are not in the data, so enter them here. We assume each warehouse keeps at
+        least {data.keeps_days.own} days of its own forecast, and {data.keeps_days.transfer} days before it sends stock to another. Both can be changed in the settings file.
       </p>
       <div className="mt-3 grid items-start gap-3 lg:grid-cols-2">
         <div className="bg-paper px-5 py-4">
@@ -155,11 +155,11 @@ function PromiseCheck({ data, due, risks }: { data: ProductOptions; due: string;
               Needed by
               <input name="due" type="date" required defaultValue={due} min={addDays(risks.as_of, 1)} max={addDays(risks.as_of, risks.forecast_days)} className={field} />
             </label>
-            <button type="submit" className="cursor-pointer rounded bg-petrol px-4 py-[5px] font-medium text-paper">Check</button>
+            <button type="submit" className="cursor-pointer rounded bg-petrol h-9 px-4 font-medium text-paper">Check</button>
           </form>
           {question && <Answer path={`/api/promise/${data.product_id}?${question}`} />}
         </div>
-        <div className="overflow-x-auto bg-paper px-5 pb-2">
+        <TableBox label="Most we can promise">
           <table className="w-full border-collapse">
             <caption className="pt-3 pb-1 text-left font-semibold">Most we can promise by {day(due)}</caption>
             <thead className="border-b-2 border-ink align-bottom text-slate">
@@ -182,7 +182,7 @@ function PromiseCheck({ data, due, risks }: { data: ProductOptions; due: string;
             </tbody>
           </table>
           <p className="py-2 text-slate">These share the same spare stock, so do not add the rows together.</p>
-        </div>
+        </TableBox>
       </div>
     </>
   );

@@ -18,6 +18,7 @@ PAIR = ["Product_ID", "Warehouse_ID"]
 
 def run(dataset: Path, database: Path) -> dict[str, int]:
     """Replace everything in the database in one step. If anything fails, the old data stays."""
+    rules = config.planning_rules()
     data = read_workbook(dataset)
     today = data.demand.Date.max()
     orders = forecast.order_table(data.demand)
@@ -52,10 +53,11 @@ def run(dataset: Path, database: Path) -> dict[str, int]:
             "dataset_sha256": hashlib.sha256(dataset.read_bytes()).hexdigest(),
             "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         }]),
+        "settings": pd.DataFrame(rules.items(), columns=["name", "value"]),
         **risks,
         "undelivered_orders": undelivered,
         **_supply_rows(data, expected, low, high, arrivals, today),
-        **options.build(options.Situation(data, today, high, short, undelivered)),
+        **options.build(options.Situation(data, today, high, short, undelivered, rules)),
     }
     with db.rebuild(database) as conn:
         for name, frame in tables.items():

@@ -132,7 +132,7 @@ For P108, the app also writes a short note the planner can use to escalate the s
 | WH-SOUTH | 519 | 1,333 |
 | WH-NORTH | 757 | 1,571 |
 
-These share the same spare stock, so they can't be added together. We work them out for the "grows" case. Every warehouse first keeps 7 days of stock for its usual customers, and 14 days before it sends any to another warehouse.
+These share the same spare stock, so they can't be added together. We work them out for the "grows" case. Every warehouse first keeps at least 7 days of its own forecast, and 14 days before it sends any to another warehouse. Both numbers are our assumptions and can be changed in the settings file.
 
 The app never moves stock, buys or promises anything. A person decides.
 
@@ -154,7 +154,7 @@ The app works in three steps:
 | Options | Move stock from WH-NORTH, up to 1,254 units. Arrives 3 Oct (DOC-001) |
 | Gaps and conflicts | S206 says 4 to 9 days, but its past P101 orders took 7 to 13 |
 
-Every fact shows its source, and the planner can open the document beside the answer. We quote suppliers word for word, so nothing is lost or made up. Two of the 20 documents are out of date. The app names them but does not use them.
+Every fact shows its source, and selecting a document opens it right below the fact. We quote suppliers word for word, so nothing is lost or made up. Two of the 20 documents are out of date. The app names them but does not use them.
 
 It answers two kinds of question: what is at risk and what we can do, and how much P101 we can promise. For anything else, it says it can't answer and shows the closest documents.
 
@@ -213,7 +213,7 @@ We build one stage at a time and check it before starting the next.
 
 - "Today" is 28 September 2026, the last day in the data.
 - The brief gives no quantity or warehouse for the P101 customer order. We show how much can safely be promised instead.
-- The company documents ask warehouses to keep a buffer but give no number. The 7 and 14 days are our choice.
+- The company documents ask warehouses to keep a buffer but give no number. The 7 and 14 days are our choice, and both can be changed in the settings file. The 7 has little effect: from 3 to 14 days, what WH-WEST can safely promise only moves between 440 and 474 units.
 - WH-NORTH's P101 stock grew by at least 90 units a day for 8 days, with no matching supplier deliveries. Someone should check it is really there.
 - We have only 7 days of data on the P101 jump, so that forecast is uncertain.
 - There is no login, live data connection or automatic buying. The brief does not ask for them.

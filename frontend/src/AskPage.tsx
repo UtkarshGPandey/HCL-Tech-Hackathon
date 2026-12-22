@@ -1,4 +1,4 @@
-import { Fragment, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { Fragment, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useData, type AskAnswer, type Fact, type SourceDocument } from "./api";
 import { day } from "./format";
 import { goTo, Link } from "./router";
@@ -70,15 +70,6 @@ function Suggestions({ questions }: { questions: string[] }) {
 }
 
 function AnswerSheet({ data, suggestions }: { data: AskAnswer; suggestions: string[] }) {
-  const [open, setOpen] = useState<string | null>(null);
-  const list = useRef<HTMLUListElement>(null);
-
-  function show(id: string) {
-    setOpen(id);
-    // Wait for the text to appear, then bring the whole document into view.
-    requestAnimationFrame(() => list.current?.querySelector(`[data-document="${id}"]`)?.scrollIntoView?.({ block: "nearest" }));
-  }
-
   return (
     <div className="mt-5">
       {data.read_as && <p className="text-slate">We read this as: {data.read_as}</p>}
@@ -90,33 +81,19 @@ function AnswerSheet({ data, suggestions }: { data: AskAnswer; suggestions: stri
         </>
       )}
       {data.parts.length > 0 && (
-        <div className="mt-5 grid items-start gap-3 lg:grid-cols-[1fr_21rem]">
-          <div className="bg-paper px-5">
-            {data.parts.map((part) => (
-              <section key={part.name} className="grid gap-x-6 gap-y-2 border-t border-line py-4 first:border-t-0 sm:grid-cols-[9.5rem_1fr]">
-                <div>
-                  <h2 className="font-semibold">{part.name}</h2>
-                  {LINES[part.name] && <div aria-hidden="true" className={`my-1 ${LINES[part.name]}`} />}
-                  <p className="text-slate">{part.meaning}</p>
-                </div>
-                <ul className="space-y-2.5">
-                  {part.facts.map((fact) => <FactLine key={fact.text} fact={fact} open={open} show={show} />)}
-                </ul>
-              </section>
-            ))}
-          </div>
-          {data.documents.length > 0 && (
-            <aside className="bg-paper px-5 py-4 lg:sticky lg:top-3 lg:max-h-[calc(100vh-1.5rem)] lg:overflow-auto">
-              <h2 className="font-semibold">Documents in this answer</h2>
-              <p className="text-slate">Select one to read it.</p>
-              <ul ref={list} className="mt-2">
-                {data.documents.map((d) => (
-                  <DocumentLine key={d.document_id} document={d} open={open === d.document_id}
-                    toggle={() => setOpen(open === d.document_id ? null : d.document_id)} />
-                ))}
+        <div className="mt-5 bg-paper px-5">
+          {data.parts.map((part) => (
+            <section key={part.name} className="grid gap-x-6 gap-y-2 border-t border-line py-3 first:border-t-0 sm:grid-cols-[9.5rem_1fr]">
+              <div>
+                <h2 className="font-semibold">{part.name}</h2>
+                {LINES[part.name] && <div aria-hidden="true" className={`my-1 ${LINES[part.name]}`} />}
+                <p className="text-slate">{part.meaning}</p>
+              </div>
+              <ul className="space-y-1.5">
+                {part.facts.map((fact) => <FactLine key={fact.text} fact={fact} documents={data.documents} />)}
               </ul>
-            </aside>
-          )}
+            </section>
+          ))}
         </div>
       )}
       {data.read_as && <p className="mt-6"><NextLink href="/evidence">See how accurate this forecast is</NextLink></p>}
@@ -124,16 +101,20 @@ function AnswerSheet({ data, suggestions }: { data: AskAnswer; suggestions: stri
   );
 }
 
-function FactLine({ fact, open, show }: { fact: Fact; open: string | null; show: (id: string) => void }) {
+/** One fact and its sources. Selecting a document opens it right below, so the fact stays in view. */
+function FactLine({ fact, documents }: { fact: Fact; documents: SourceDocument[] }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const reading = documents.find((d) => d.document_id === open);
   return (
-    <li>
+    <li className="max-w-[92ch]">
       <span className={fact.quote ? "font-medium" : ""}>{fact.text}</span>
+      {fact.detail && <span className="text-slate"> {fact.detail}</span>}
       {fact.sources.map(({ label, document_id: id, href }) => (
         <Fragment key={label}>
           {" "}
           {id ? (
             <button
-              type="button" aria-pressed={open === id} aria-label={`Read ${id}`} onClick={() => show(id)}
+              type="button" aria-expanded={open === id} aria-label={`Read ${id}`} onClick={() => setOpen(open === id ? null : id)}
               className={`mr-1.5 cursor-pointer whitespace-nowrap text-petrol underline ${open === id ? "font-semibold" : ""}`}
             >
               {label}
@@ -144,27 +125,20 @@ function FactLine({ fact, open, show }: { fact: Fact; open: string | null; show:
         </Fragment>
       ))}
       {fact.quote && <q className="block">{fact.quote}</q>}
-      {fact.detail && <span className="block text-slate">{fact.detail}</span>}
+      {reading && <DocumentText document={reading} />}
     </li>
   );
 }
 
-function DocumentLine({ document: d, open, toggle }: { document: SourceDocument; open: boolean; toggle: () => void }) {
-  const old = d.status !== "Current";
+function DocumentText({ document: d }: { document: SourceDocument }) {
   return (
-    <li data-document={d.document_id} className="border-t border-line py-2">
-      <button type="button" aria-expanded={open} onClick={toggle} className="w-full cursor-pointer text-left">
-        <span className="text-petrol underline">{d.document_id}</span> {d.title}{old && ", out of date"}
-      </button>
-      {open && (
-        <div className="mt-1 mb-1 border-l-3 border-petrol pl-3">
-          <p className="text-slate">
-            {d.document_type}, {day(d.effective_date, "long")}. About {d.product_or_supplier === "ALL" ? "all products" : d.product_or_supplier}.
-          </p>
-          {old && <p className="font-semibold">Out of date. Not used as evidence.</p>}
-          <p className="mt-1">{d.document_text}</p>
-        </div>
-      )}
-    </li>
+    <div className="mt-1.5 mb-2 border-l-3 border-petrol pl-3">
+      <p className="font-semibold">{d.title}</p>
+      <p className="text-slate">
+        {d.document_type}, {day(d.effective_date, "long")}. About {d.product_or_supplier === "ALL" ? "all products" : d.product_or_supplier}.
+      </p>
+      {d.status !== "Current" && <p className="font-semibold">Out of date. Not used as evidence.</p>}
+      <p>{d.document_text}</p>
+    </div>
   );
 }

@@ -6,7 +6,7 @@ import { OptionsSection } from "./OptionsSection";
 import { OrdersChart } from "./OrdersChart";
 import { goTo, Link } from "./router";
 import { SupplySection } from "./SupplySection";
-import { CertaintyRow, Headline, Loading, NextLink, Num, Problem, Th } from "./ui";
+import { CertaintyRow, Headline, Loading, NextLink, Num, Problem, TableBox, Th } from "./ui";
 
 export function ProductPage({ productId, risks }: { productId: string; risks: Risks }) {
   const result = useData<ProductForecast>(`/api/forecasts/${encodeURIComponent(productId)}`);
@@ -91,7 +91,7 @@ function CaseTable({ product }: { product: ProductForecast }) {
     <>
       <h2 className="text-xl font-medium">How long stock lasts in each case</h2>
       <p className="mt-1 text-slate">If nothing new arrives. The priority order is not included, because its size is not given.</p>
-      <div className="mt-3 overflow-x-auto bg-paper px-5 pb-2">
+      <TableBox label="How long stock lasts in each case" className="mt-3">
         <table className="w-full min-w-[46rem] border-collapse">
           <thead className="border-b-2 border-ink align-top text-slate">
             <CertaintyRow labels={1} estimates={names.length} />
@@ -121,7 +121,7 @@ function CaseTable({ product }: { product: ProductForecast }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </TableBox>
     </>
   );
 }
@@ -133,7 +133,7 @@ function WeekTable({ product }: { product: ProductForecast }) {
     <>
       <h2 className="text-xl font-medium">The next {product.shortage_days} days, {from} to {to}</h2>
       <p className="mt-1 text-slate">If nothing new arrives.</p>
-      <div className="mt-3 overflow-x-auto bg-paper px-5 pb-2">
+      <TableBox label="The next days" className="mt-3">
         <table className="w-full min-w-[46rem] border-collapse">
           <thead className="border-b-2 border-ink text-slate">
             <CertaintyRow labels={1} estimates={5} />
@@ -161,7 +161,7 @@ function WeekTable({ product }: { product: ProductForecast }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </TableBox>
     </>
   );
 }
