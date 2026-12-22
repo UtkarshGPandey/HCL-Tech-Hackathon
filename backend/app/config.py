@@ -49,6 +49,9 @@ SUPPLIER_OFFERS = {("S206", "P101"): {"days": (4, 9), "premium": 0.25, "sources"
 NO_FIRM_DATE = {("S201", "P101"): ["DOC-011"]}
 PURCHASE_RULES = ["DOC-003", "DOC-017"]
 
+# What the brief says about the key product. We show it next to what the data says, and use the data.
+BRIEF = {"product_id": "P101", "rise": 0.40, "supplier_id": "S201", "supplier_share": 0.35}
+
 # Moving stock between warehouses.
 TRANSFER_DAYS = 5
 TRANSFER_SOURCE = "DOC-001"

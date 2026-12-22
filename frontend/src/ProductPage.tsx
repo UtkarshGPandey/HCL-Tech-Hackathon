@@ -68,6 +68,8 @@ export function ProductPage({ productId, risks }: { productId: string; risks: Ri
         <DailyNumbers product={product} />
       </section>
 
+      {product.brief_checks.length > 0 && <BriefTable checks={product.brief_checks} />}
+
       <section className="mt-8">
         {jumped ? <CaseTable product={product} /> : <WeekTable product={product} />}
       </section>
@@ -82,6 +84,30 @@ export function ProductPage({ productId, risks }: { productId: string; risks: Ri
         )}
       </p>
     </>
+  );
+}
+
+function BriefTable({ checks }: { checks: ProductForecast["brief_checks"] }) {
+  return (
+    <section className="mt-8">
+      <h2 className="text-xl font-medium">Where the brief and the data differ</h2>
+      <p className="mt-1 text-slate">We use the data.</p>
+      <TableBox label="Where the brief and the data differ" className="mt-3">
+        <table className="w-full min-w-[46rem] border-collapse">
+          <thead className="border-b-2 border-ink text-slate">
+            <tr><Th>The brief says</Th><Th>The data says</Th></tr>
+          </thead>
+          <tbody>
+            {checks.map((c) => (
+              <tr key={c.brief} className="border-t border-line align-top">
+                <th scope="row" className="w-[36%] py-1 pr-6 text-left font-normal">{c.brief}</th>
+                <td className="py-1">{c.data}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </TableBox>
+    </section>
   );
 }
 

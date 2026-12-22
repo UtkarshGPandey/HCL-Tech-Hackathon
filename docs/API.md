@@ -6,7 +6,7 @@ The screens get everything from these addresses. All of them only read saved res
 |---|---|
 | `GET /api/health` | Whether results are ready, and their date |
 | `GET /api/risks` | Products ranked by shortage, with each warehouse and delivery case. Filters: `product=P108`, `level=Critical` |
-| `GET /api/forecasts/{product}` | Recent orders, the 14-day forecast with its range, the cases after a jump, and supplier orders not yet received |
+| `GET /api/forecasts/{product}` | Recent orders, the 14-day forecast with its range, the cases after a jump, supplier orders not yet received, and how the brief compares with the data (P101 only) |
 | `GET /api/options/{product}` | Options, next steps and the most we can promise |
 | `GET /api/promise/{product}` | Whether we can promise a quantity. Needs `warehouse`, `quantity` and `due` |
 | `GET /api/ask` | A sourced answer. Needs `question`, up to 300 characters |

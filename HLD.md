@@ -14,7 +14,7 @@ Point at each part from left to right, then follow P108 along the bottom.
 |---|---|
 | Supplied data | "We were given one Excel file with orders and stock, supplier orders, and company documents." |
 | 1. Load and check | "First we check it. We found 101 problems. We show them and never hide them. A missing number stays missing, because zero would make demand look too low." |
-| 2. Forecast demand | "We predict orders from recent days and the day of the week. We tested five methods on six past weeks. Ours was off by 11.6%, slightly better than two machine learning models, so we kept the simpler one." |
+| 2. Forecast demand | "We predict orders from recent days and the day of the week. We tested five methods on six past weeks. Ours was off by 11.6%. The best machine learning model ties, so we kept the simpler, explainable one." |
 | 3. Find shortages | "We compare stock with expected orders, day by day. Because deliveries are uncertain, we show three cases." |
 | 4. List options | "For each problem we list what the planner can do: when it arrives, what it costs and what to check first. For P101 we also show how much we can safely promise." |
 | Database | "All results are saved in one step. If a new file is broken, the last good results stay." |
@@ -27,7 +27,7 @@ Point at each part from left to right, then follow P108 along the bottom.
 | Choice | Reason |
 |---|---|
 | Calculate once, then only read | Pages are fast, and every screen shows the same numbers |
-| Simple forecast instead of machine learning | It was slightly more accurate in our test and is easier to explain |
+| Simple forecast instead of machine learning | The best machine learning model only ties with it, and the simple one is easier to explain |
 | SQLite | One file is enough for about 3,300 rows. With many users or live data we would move to PostgreSQL |
 | No AI-written answers in the core | The same question always gets the same answer. AI wording can be added later without changing numbers |
 

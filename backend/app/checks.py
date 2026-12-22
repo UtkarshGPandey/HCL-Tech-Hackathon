@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 import pandas as pd
 
+from app import config, forecast
 from app.ingest import Dataset
 
 PAIR = ["Product_ID", "Warehouse_ID"]
@@ -91,6 +92,29 @@ def find_issues(data: Dataset) -> list[tuple[str, str, str]]:
     for row in old.itertuples():
         issues.append(("document_superseded", row.Document_ID, row.Title))
     return issues
+
+
+def compare_with_brief(data: Dataset) -> list[dict]:
+    """The brief's figures for the key product, next to the same figures in the data."""
+    product, supplier = config.BRIEF["product_id"], config.BRIEF["supplier_id"]
+    orders = data.orders[data.orders.Product_ID == product]
+    recent = orders[orders.Order_Date > data.demand.Date.max() - pd.Timedelta(days=30)]
+    table = forecast.order_table(data.demand)
+    if product not in table or recent.empty:
+        return []
+    fortnight, week = (forecast.rise(table, days)[product] - 1 for days in (14, 7))
+    ever, lately = (rows.Ordered_Units[rows.Supplier_ID == supplier].sum() / rows.Ordered_Units.sum() for rows in (orders, recent))
+    found = [
+        (f"Orders rose {config.BRIEF['rise']:.0%}",
+         f"{_nearest_5(fortnight)} over the last 14 days and {_nearest_5(week)} over the last 7, each against the four weeks before"),
+        (f"The primary supplier provides {config.BRIEF['supplier_share']:.0%} of components",
+         f"{supplier} has {ever:.0%} of all {product} units ordered, and {lately:.0%} of those ordered in the last 30 days"),
+    ]
+    return [{"product_id": product, "position": i, "brief": brief, "data": said} for i, (brief, said) in enumerate(found, 1)]
+
+
+def _nearest_5(share: float) -> str:
+    return f"{round(share * 20) * 5:+}%"
 
 
 @dataclass(frozen=True)

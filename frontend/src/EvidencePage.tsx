@@ -68,7 +68,9 @@ function Accuracy({ result }: { result: Evaluation }) {
           <ul className="mt-2 list-disc space-y-2 pl-5">
             {best && (
               <li>
-                {ours.error < best.error
+                {percent(ours.error, 1) === percent(best.error, 1)
+                  ? `It tied with ${best.name}, at ${percent(best.error, 1)}. We kept ours because it is simpler and easier to explain.`
+                  : ours.error < best.error
                   ? `It had the lowest error of the ${methods.length} methods, but only just. The next best was ${best.name}, at ${percent(best.error, 1)}.`
                   : `It is simpler than ${best.name}, which did slightly better at ${percent(best.error, 1)}.`}
               </li>
@@ -97,6 +99,15 @@ function Accuracy({ result }: { result: Evaluation }) {
             {jumped.length > 0 && (
               <li>The three cases are assumptions. No full week has passed since the jump to test them on.</li>
             )}
+            {Math.abs(ours.bias) >= 0.005 && (
+              <li>
+                Its forecasts ran about {describeBias(ours.bias)} overall
+                {jumped.map((j) => `, and ${describeBias(find(j.methods, ours.name).bias)} for ${j.product_id}`)}.
+              </li>
+            )}
+            <li>
+              Promotions are not used in the forecast. We found no clear effect from past ones, and no future dates are supplied.
+            </li>
             <li>We chose the method on the same {weeks.length} weeks shown here, so errors on new weeks may be a little higher.</li>
           </ul>
         </div>
@@ -112,5 +123,7 @@ function Accuracy({ result }: { result: Evaluation }) {
     </section>
   );
 }
+
+const describeBias = (bias: number) => `${percent(Math.abs(bias))} too ${bias < 0 ? "low" : "high"}`;
 
 const find = <T extends { name: string }>(list: T[], name: string): T => list.find((m) => m.name === name)!;

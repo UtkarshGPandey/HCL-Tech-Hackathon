@@ -42,6 +42,9 @@ export function RiskOverview({ risks }: { risks: Risks }) {
       <Headline second={priority && order && describePriority(priority, order, risks)}>
         {describeTop(top, risks.shortage_days)}
       </Headline>
+      {products[1] && isClose(top.short_units, products[1].short_units) && (
+        <p className="mt-2 max-w-[80ch]">{describeRunnerUp(top, products[1])}</p>
+      )}
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-x-8 gap-y-2">
         <Choices
@@ -188,6 +191,21 @@ function describeTop(top: ProductRisk, days: number): string {
     return `${top.product_id} is out of stock in ${every} warehouses.`;
   }
   return `${top.product_id} could be about ${units(top.short_units)} units short in the next ${days} days.`;
+}
+
+/** Shortages within 10% of each other are too close to call, because a week's forecast can miss by about that much. */
+const isClose = (most: number, next: number) => next > 0 && next >= most * 0.9;
+
+function describeRunnerUp(top: ProductRisk, next: ProductRisk): string {
+  const [first, second] = [top.product_id, next.product_id];
+  const value = (p: ProductRisk) => `INR\u00a0${units(p.short_value_inr / 1000)}k`;
+  const orders = [top, next].map((p) => p.short_by_supply.orders ?? p.short_units) as [number, number];
+  return [
+    `${first} and ${second} are close: about ${units(top.short_units)} and ${units(next.short_units)} units short.`,
+    next.short_value_inr > top.short_value_inr && `By value ${second} is ahead, at ${value(next)} against ${value(top)}.`,
+    orders[0] > orders[1] && !isClose(...orders)
+      && `${first} is clearly worse only once open orders are counted: ${units(orders[0])} against ${units(orders[1])} units.`,
+  ].filter(Boolean).join(" ");
 }
 
 function describePriority(product: ProductRisk, order: PriorityOrder, risks: Risks): string {

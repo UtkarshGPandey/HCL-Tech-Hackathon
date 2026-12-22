@@ -12,7 +12,7 @@ from starlette.exceptions import HTTPException as NotFound
 
 from app import answers, backtest, config, db, forecast, options, supply
 from app.checks import CATALOGUE
-from app.text import day
+from app.text import day, join
 
 app = FastAPI(title="Supply risk API")
 NOT_READY = "No results yet. Run `make data`, then reload."
@@ -115,13 +115,18 @@ def _supply(conn: sqlite3.Connection) -> dict[tuple[str, str], dict[str, dict]]:
 @app.get("/api/data-issues")
 def data_issues(conn: Conn) -> dict:
     """Problems found in the supplied data, grouped by type."""
-    _run(conn)
+    run = _run(conn)
     found: dict[str, list[dict]] = {}
     for row in conn.execute("SELECT code, record, detail FROM data_issues ORDER BY id"):
         found.setdefault(row["code"], []).append({"record": row["record"], "detail": row["detail"]})
+    actions = {code: action for code, (_, action) in CATALOGUE.items()}
+    if counted := [row["po_id"] for row in conn.execute(  # late, but the supplier has reported a new likely date
+            "SELECT po_id FROM undelivered_orders WHERE promised_date <= ? AND expected_by IS NOT NULL", (run["as_of"],))]:
+        actions["po_overdue"] = (f"Not counted as incoming stock, except {join(counted)}. The supplier reported how late it may be, "
+                                 f"so \"{supply.CASES['orders'][0]}\" counts it.")
     return {"issues": [
-        {"code": code, "title": title, "action": action, "count": len(found[code]), "records": found[code]}
-        for code, (title, action) in CATALOGUE.items() if code in found
+        {"code": code, "title": title, "action": actions[code], "count": len(found[code]), "records": found[code]}
+        for code, (title, _) in CATALOGUE.items() if code in found
     ]}
 
 
@@ -157,6 +162,8 @@ def forecasts(conn: Conn, product: Annotated[str, Path(pattern=r"^P\d{3}$")]) ->
         "jump_ratio": jump["ratio"] if jump else None,
         "case_meanings": forecast.CASES if jump else {},
         "warehouses": warehouses,
+        "brief_checks": [dict(row) for row in conn.execute(
+            "SELECT brief, data FROM brief_checks WHERE product_id = ? ORDER BY position", (product,))],
         "undelivered_orders": [dict(row) for row in conn.execute(
             "SELECT * FROM undelivered_orders WHERE product_id = ? "
             "ORDER BY expected_by IS NULL, expected_by, promised_date", (product,))],

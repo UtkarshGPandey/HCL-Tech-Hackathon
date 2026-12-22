@@ -1,7 +1,7 @@
 # Handoff
 
 ## Status
-All six stages are built and working. Waiting for the user to review stage 6 and rehearse the demo.
+All six stages are built and working. A self-review found eight points: the first four are fixed, and the rest are in the README under "Known limits" (user decision). Next is rehearsal.
 
 ## Done & Verified
 - Read the full challenge brief and all three workbook sheets.
@@ -18,7 +18,7 @@ All six stages are built and working. Waiting for the user to review stage 6 and
   - `backend/app/forecast.py`: smoothing x weekday, jump rule, P101 cases. `backtest.py`: five methods on six past weeks, plus ranges.
   - Endpoints: `/api/forecasts/{product}`, `/api/evaluation`.
   - `frontend/src/`: `ProductPage.tsx`, `OrdersChart.tsx`, `EvidencePage.tsx`, `router.tsx`. Data problems moved to the Evidence page.
-  - Result: 11.6% error, against 12.1% and 12.2% for ML. `test_real_data.py` fails if these change, so the docs stay right.
+  - Result: 11.6% error, against 11.6% (Poisson, a tie) and 11.8% (gradient boosting) for ML. `test_real_data.py` fails if these change, so the docs stay right.
 - **Stage 3 (task 4):**
   - `backend/app/supply.py`: three supply cases and the reason each supplier order is or is not counted. `risk.py`: day-by-day stock with dated arrivals, and the runway bars.
   - `/api/risks` returns every case; `/api/forecasts/{product}` adds undelivered orders.
@@ -39,10 +39,12 @@ All six stages are built and working. Waiting for the user to review stage 6 and
   - Wide tables use `TableBox` in `ui.tsx`, so the keyboard can scroll them on phones.
   - `README.md` covers the brief's deliverables 1 and 4, `docs/DEMO.md` covers 3, and `docs/API.md` lists the API.
   - Clean start checked: copied the shareable files to an empty folder, then `make setup`, `make test` and `make start` worked. The demo script ran without problems at 1280 x 720 and 1920 x 1080 with outside requests blocked. Every page passes automated accessibility checks (axe) at projector and phone size. A second computer and a real rehearsal are still to do.
-- 251 backend and 22 frontend tests pass. Checked in a browser at 1280 x 720, 1920 x 1080 and phone width.
+- **After the self-review:**
+  - `backtest.py`: ML models learn orders as a share of each warehouse's own 28-day average.
+  - Risk page says when the top two are within 10%, and which is ahead by value. P101 page compares the brief with the data (`brief_checks` table, `compare_with_brief` in `checks.py`). Evidence page shows bias and the promotions limit, and names PO10471 as counted.
+- 259 backend and 24 frontend tests pass. Checked in a browser at 1280 x 720, 1920 x 1080 and phone width.
 
 ## Remaining
-- [ ] User reviews stage 6
 - [ ] Run it on the second laptop as a backup, and rehearse the demo twice with `docs/DEMO.md`
 - [ ] Only if the user asks: AI wording for answers (off by default, needs the organisers' permission)
 
@@ -55,10 +57,10 @@ Fix anything the user finds in review or rehearsal. Do not add features.
 - Planning date is 2026-09-28. Forecast `Customer_Orders`, not `Units_Sold`.
 - P108 has the largest projected 7-day gap; P101 is the named customer commitment. Report both (user decision).
 - Ledger closing stock is the stock position, because POs and ledger receipts do not reconcile.
-- Smoothing x weekday is the forecast; ML models did not beat it overall.
+- Smoothing x weekday is the forecast; the best ML model ties, so the simpler one stays (user decision).
 - P101 cases (user decision): fades = normal in 7 days, holds = last week's level, grows = another 40%. For a product that jumped, fades and grows are its range.
 - Risk levels at 2, 7 and 14 days (user decision). Supplier orders promised by today do not count without a new date.
-- P108 (867) and P109 (838) are close until open orders are counted: P109 then falls to 525.
+- P108 (867) and P109 (838) are close until open orders are counted: P109 then falls to 525. By value P109 is ahead (INR 908k against 893k).
 - A warehouse keeps 14 days of high-case orders before a transfer out (user decision). It keeps 7 days before a promise from its own stock (user decision). Both are presented as assumptions that can be changed in settings.
 - No login in the core build; LLM rewording is optional, added last and off by default (user decision).
 - Skills: the eight original project skills, plus `frontend-design` from `anthropics/skills` (commit `c82f95b`, Apache 2.0). Follow it and `DESIGN.md` for all UI work. Other optional skills in the procedure are not installed.

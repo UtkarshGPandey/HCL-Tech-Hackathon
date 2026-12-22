@@ -58,10 +58,10 @@ To test it, we hid a week of real data, predicted it, and compared. We did this 
 | Method | Average error |
 |---|---|
 | Ours: recent orders + day of week | **11.6%** |
-| Two machine learning models | 12.1% and 12.2% |
+| Two machine learning models | 11.6% and 11.8% |
 | Plain 7-day average | 13.7% |
 
-The machine learning models were not better, so we use the simpler method and show the comparison.
+The best machine learning model ties with ours, so we kept the simpler one, because it is easier to explain.
 
 Its weak spot is P101, where the average error is about 23%. In the last week, when orders jumped, it was about 38%. No method we tried saw the jump coming. So for P101 we show three cases:
 
@@ -104,7 +104,7 @@ Deliveries are uncertain, so we rank by stock on hand only. Then we show how the
 | Open orders arrive | Supplier orders with a likely date, a little late and a little short | 867 | 525 |
 | Weekly deliveries continue | The usual weekly delivery to each warehouse | 305 | 246 |
 
-P108 is the most short every time. It has no supplier order we can count, while P109 has three due this week.
+P108 is the most short every time, but the first line is too close to call. By value, P109 is even ahead (INR 908k against 893k). P108 is clearly worse only once open orders are counted: it has no supplier order we can count, while P109 has three due this week.
 
 We never add the two kinds of delivery together, because they may be the same goods. In past weeks, the usual weekly delivery came on the expected day in 175 of 180 checks.
 

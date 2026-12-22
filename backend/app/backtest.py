@@ -4,8 +4,6 @@ import numpy as np
 import pandas as pd
 from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.linear_model import PoissonRegressor
-from sklearn.pipeline import make_pipeline
-from sklearn.preprocessing import StandardScaler
 
 from app.forecast import METHOD, Ranges, forecast_orders, next_days
 
@@ -25,7 +23,7 @@ def same_day_last_week(orders: pd.DataFrame, days: int) -> pd.DataFrame:
 
 
 def poisson_regression(orders: pd.DataFrame, days: int) -> pd.DataFrame:
-    return _learned(orders, days, make_pipeline(StandardScaler(), PoissonRegressor(alpha=1e-3, max_iter=300)))
+    return _learned(orders, days, PoissonRegressor(alpha=1e-3, max_iter=300))
 
 
 def gradient_boosting(orders: pd.DataFrame, days: int) -> pd.DataFrame:
@@ -44,25 +42,38 @@ METHODS = {
 
 
 def _learned(orders: pd.DataFrame, days: int, model) -> pd.DataFrame:
-    """Train on every past day that has 28 days before it and a full forecast period after it."""
+    """Train on every past day that has 28 days before it and a full forecast period after it.
+
+    The model learns orders as a share of each warehouse's own 28-day average, not raw units, so
+    busy and quiet warehouses teach it the same patterns. Busy ones count more.
+    """
     values, weekdays = orders.to_numpy(), orders.index.day_of_week.to_numpy()
-    x, y = [], []
+    x, y, weight = [], [], []
     for start in range(28, len(orders) - days + 1):
         for ahead in range(days):
             target = values[start + ahead]
             known = ~np.isnan(target)
-            x.append(_features(values[:start], ahead, weekdays[start + ahead])[known])
-            y.append(target[known])
-    model.fit(np.vstack(x), np.concatenate(y))
+            usual, features = _features(values[:start], ahead, weekdays[start + ahead])
+            x.append(features[known])
+            y.append((target / usual)[known])
+            weight.append(usual[known])
+    model.fit(np.vstack(x), np.concatenate(y), sample_weight=np.concatenate(weight))
     dates = next_days(orders, days)
-    rows = [model.predict(_features(values, ahead, date.weekday())) for ahead, date in enumerate(dates)]
+    rows = []
+    for ahead, date in enumerate(dates):
+        usual, features = _features(values, ahead, date.weekday())
+        rows.append(usual * model.predict(features))
     return pd.DataFrame(rows, index=dates, columns=orders.columns)
 
 
-def _features(past: np.ndarray, ahead: int, weekday: int) -> np.ndarray:
-    count = past.shape[1]
-    averages = [np.nanmean(past[-days:], axis=0) for days in (7, 14, 28)]
-    return np.column_stack([*averages, np.full(count, ahead), np.full(count, weekday == 4), np.full(count, weekday == 5)])
+def _features(past: np.ndarray, ahead: int, weekday: int) -> tuple[np.ndarray, np.ndarray]:
+    """The 28-day average, and what the model sees: recent orders compared with it, and the weekday."""
+    usual = np.maximum(np.nanmean(past[-28:], axis=0), 0.1)  # never zero, because we divide by it
+    same_day = past[-7 + ahead % 7]
+    recent = [*(np.nanmean(past[-days:], axis=0) for days in (3, 7, 14)), np.where(np.isnan(same_day), usual, same_day)]
+    compared = [np.log(np.maximum(level / usual, 0.05)) for level in recent]
+    flags = [np.full(len(usual), weekday == day) for day in range(7)]
+    return usual, np.column_stack([*compared, np.full(len(usual), ahead), *flags])
 
 
 def run(orders: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, Ranges]:

@@ -42,6 +42,7 @@ export interface UndeliveredOrder {
 export interface ProductRisk {
   product_id: string;
   short_units: number;
+  short_value_inr: number;
   short_by_supply: Record<string, number>;
   stock: number;
   warehouses: WarehouseRisk[];
@@ -88,6 +89,7 @@ export interface ProductForecast {
   jump_ratio: number | null;
   case_meanings: Record<string, string>;
   warehouses: WarehouseForecast[];
+  brief_checks: { brief: string; data: string }[];
   undelivered_orders: UndeliveredOrder[];
 }
 

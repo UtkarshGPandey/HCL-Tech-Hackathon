@@ -40,7 +40,7 @@ def test_reported_accuracy():
     total = errors.groupby("method")[["abs_error", "actual"]].sum()
     share = (total.abs_error / total.actual).round(3).to_dict()
     assert share == {
-        METHOD: 0.116, "Poisson regression (ML)": 0.121, "Gradient boosting (ML)": 0.122,
+        METHOD: 0.116, "Poisson regression (ML)": 0.116, "Gradient boosting (ML)": 0.118,
         "Average of the last 7 days": 0.137, "Same day last week": 0.148}
     assert (checks.inside.sum(), checks.checked.sum()) == (140, 180)
 
@@ -92,5 +92,25 @@ def test_supply_cases_match_the_pitch(database, monkeypatch):
     assert ask("How much can we promise the customer?")["headline"] == (
         "We can promise 440 to 757 units of P101 by 4 Oct, depending on the warehouse.")
 
+    late = next(i for i in client.get("/api/data-issues").json()["issues"] if i["code"] == "po_overdue")
+    assert late["count"] == 9 and "except PO10471." in late["action"]
+    assert [row["data"] for row in client.get("/api/forecasts/P101").json()["brief_checks"]] == [
+        "+45% over the last 14 days and +70% over the last 7, each against the four weeks before",
+        "S201 has 23% of all P101 units ordered, and 32% of those ordered in the last 30 days"]
+    value = {p["product_id"]: round(p["short_value_inr"], -3) for p in products}
+    assert (value["P108"], value["P109"]) == (893000, 908000)  # P109 is ahead by value
+
     weekly = client.get("/api/evaluation").json()["weekly_deliveries"]
     assert (weekly["right"], weekly["checked"], round(weekly["size_error"], 2)) == (175, 180, 0.17)
+
+
+def test_promotions_have_no_clear_effect():
+    """The Evidence page says so. Compares each promotion day with the two weeks either side of it."""
+    demand = read_workbook(DATASET).demand
+    demand = demand[~((demand.Product_ID == "P101") & (demand.Date > "2026-09-21"))]  # leave out the jump
+    usual = demand.groupby(["Product_ID", "Warehouse_ID"]).Customer_Orders.transform(
+        lambda orders: orders.rolling(29, center=True, min_periods=15).mean())
+    share = demand.Customer_Orders / usual
+    share /= share.groupby(demand.Date.dt.day_of_week).transform("mean")
+    promoted = share[demand.Promotion_Flag == 1].dropna()
+    assert len(promoted) > 300 and promoted.mean() == pytest.approx(1, abs=0.01)

@@ -9,7 +9,7 @@ from pathlib import Path
 import pandas as pd
 
 from app import backtest, config, db, forecast, options, supply
-from app.checks import find_issues
+from app.checks import compare_with_brief, find_issues
 from app.ingest import Dataset, IngestError, read_workbook
 from app.risk import assess, runway
 
@@ -42,6 +42,7 @@ def run(dataset: Path, database: Path) -> dict[str, int]:
         "purchase_orders": data.orders,
         "documents": data.documents,
         "data_issues": pd.DataFrame(find_issues(data), columns=["code", "record", "detail"]),
+        "brief_checks": pd.DataFrame(compare_with_brief(data)),
         "forecasts": _forecast_rows(expected, cases, ranges),
         "jumps": pd.DataFrame(forecast.jumps(orders).items(), columns=["product_id", "ratio"]),
         "forecast_cases": _case_rows(cases),

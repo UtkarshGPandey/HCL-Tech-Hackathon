@@ -12,6 +12,7 @@ Planners find out about shortages too late, and the facts they need are spread o
 **Our answer for 28 September 2026:**
 
 - **P108 is most at risk.** It has no stock in any warehouse and could be about 867 units short by 5 October. No warehouse has any to move, so escalate today and ask suppliers for dates.
+- **P109 is close behind,** at about 838 units. By value it is ahead, at INR 908k against 893k. P108 is clearly worse only once open orders are counted: 867 against 525.
 - **P101 has the customer deadline.** Every warehouse lasts to 4 October, but the customer order comes on top. We can safely promise 440 to 757 units, depending on the warehouse.
 
 ## Run it
@@ -48,13 +49,13 @@ A warehouse always keeps enough to last to the due date, even if the first setti
 
 | Check | Result |
 |---|---|
-| Forecast error, six past weeks | 11.6%. Two machine learning models: 12.1% and 12.2%. Same day last week: 14.8% |
+| Forecast error, six past weeks | 11.6%. The best machine learning model ties, so we kept the simpler, explainable one. Same day last week: 14.8% |
 | Likely range, meant to hold 80% of results | Held 78% |
 | Usual weekly delivery came on the expected day | 175 of 180 checks |
 | Read a new question correctly | 21 of 24. It declined the other 3 |
 | Found the right document in its top three | 21 of 22 |
 
-**What does not work:** no method saw the jump in P101 orders coming. Our error that week was 38%, so for P101 we show three cases instead of one number.
+**What does not work:** no method saw the jump in P101 orders coming. Our error that week was 38%, so for P101 we show three cases instead of one number. Over the six weeks, forecasts ran about 1% too low overall and 9% too low for P101.
 
 ## What we assumed
 
@@ -64,13 +65,17 @@ A warehouse always keeps enough to last to the due date, even if the first setti
 - Orders we could not fill are lost, not added to later days.
 - Stock lasting under 2 days is Critical, under 7 is High and under 14 is Watch.
 
-## Limits
+## Known limits
 
 - The P101 order's quantity and warehouse are not in the data, so the planner enters them.
 - Only 7 days of data follow the P101 jump. The three cases are assumptions that we could not test.
 - We chose the forecast method on the same six weeks we report, so errors on new weeks may be a little higher.
+- The second forecast week is less reliable. Its error is about 12.7%, against 11.2% for the first, and the likely range holds 71% of results instead of 80%.
+- Promotions are not used in the forecast. We found no clear effect from past ones, and no future dates are supplied.
 - WH-NORTH may not have all its P101 stock: 814 units came in without matching deliveries. Someone should count them.
-- The app reads two kinds of question. We wrote the test questions ourselves.
+- PO10381, 89 units of P101, is marked delivered to WH-WEST today but is not in its stock record. Only the Evidence page shows this.
+- A changed workbook can give a wrong answer without a warning, for example if a product's row for the last day is missing or a status is spelled differently. The supplied file has neither problem.
+- The app reads two kinds of question. We wrote the test questions ourselves. "What do suppliers say about P108?" only gets the closest documents, not a direct answer.
 - Supplier offers and delays from the documents are entered in `backend/app/config.py`. A new notice would need a new entry there.
 - There is no login or live data. The app only advises, and a person decides.
 

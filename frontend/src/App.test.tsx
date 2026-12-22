@@ -33,10 +33,10 @@ const RISKS = {
     { id: "weekly", name: "Weekly deliveries continue", meaning: "Adds the usual weekly delivery." },
   ],
   products: [
-    { product_id: "P108", stock: 0, short_units: 140, warehouses: P108, short_by_supply: { none: 140, orders: 140, weekly: 95 } },
-    { product_id: "P104", stock: 30, short_units: 40, warehouses: [row("WH-WEST", 30, 40, "High", "2026-10-01")],
+    { product_id: "P108", stock: 0, short_units: 140, short_value_inr: 14000, warehouses: P108, short_by_supply: { none: 140, orders: 140, weekly: 95 } },
+    { product_id: "P104", stock: 30, short_units: 40, short_value_inr: 4000, warehouses: [row("WH-WEST", 30, 40, "High", "2026-10-01")],
       short_by_supply: { none: 40, orders: 40, weekly: 40 } },
-    { product_id: "P101", stock: 594, short_units: 0, warehouses: P101, short_by_supply: { none: 0, orders: 0, weekly: 0 } },
+    { product_id: "P101", stock: 594, short_units: 0, short_value_inr: 0, warehouses: P101, short_by_supply: { none: 0, orders: 0, weekly: 0 } },
   ],
 };
 const days = (from: string, count: number) => Array.from({ length: count }, (_, i) => addDays(from, i));
@@ -44,6 +44,7 @@ const history = days("2026-08-18", 42).map((date, i) => ({ date, orders: i === 4
 const outlook = days("2026-09-29", 14).map((date) => ({ date, units: 10, low: 8, high: 14 }));
 const forecast = (id: string, rows: object[], jump: number | null, growsUntil = "2026-10-04") => ({
   ...RISKS, product_id: id, jump_ratio: jump,
+  brief_checks: id === "P101" ? [{ brief: "Orders rose 40%", data: "+45% over the last 14 days" }] : [],
   undelivered_orders: id === "P101" ? [
     { po_id: "PO1", supplier_id: "S201", warehouse_id: "WH-WEST", promised_date: "2026-09-21", ordered_units: 142,
       expected_from: "2026-09-29", expected_by: "2026-10-03", note: "Reported delay", source: "DOC-004" },
@@ -57,7 +58,7 @@ const forecast = (id: string, rows: object[], jump: number | null, growsUntil = 
     { name: "Grows", expected_orders: 98, short_units: 18, days_of_stock: 6.7, lasts_through: growsUntil, level: "High" },
   ] : [] })),
 });
-const score = (name: string, error: number) => ({ name, error, bias: 0, chosen: name === "Ours", weeks: [error] });
+const score = (name: string, error: number) => ({ name, error, bias: -0.012, chosen: name === "Ours", weeks: [error] });
 const ANSWERS: Record<string, unknown> = {
   "/api/risks": RISKS,
   "/api/forecasts/P108": forecast("P108", P108, null),
@@ -69,7 +70,7 @@ const ANSWERS: Record<string, unknown> = {
     methods: [score("Ours", 0.116), score("Poisson regression (ML)", 0.121)],
     jumped: [{ product_id: "P101", ratio: 1.71, range: { inside: 0, checked: 3 }, methods: [
       { name: "Poisson regression (ML)", error: 0.214, bias: 0, last_week_error: 0.335 },
-      { name: "Ours", error: 0.225, bias: 0, last_week_error: 0.382 }] }],
+      { name: "Ours", error: 0.225, bias: -0.094, last_week_error: 0.382 }] }],
   },
   "/api/data-issues": { issues: [{ code: "missing_orders", title: "Customer orders missing", action: "Kept as missing.",
     count: 1, records: [{ record: "P101 WH-SOUTH, 26 Sep", detail: "40 units were sold that day" }] }] },
@@ -147,6 +148,21 @@ test("overview: critical and priority products first, all on request", async () 
   expect(names()).toEqual(["P108", "P104", "P101"]);
   expect(within(table).getAllByText("Out now")).toHaveLength(2);
   within(table).getByText("Over 14 days");
+});
+
+test("overview: says when the top two are too close to call", async () => {
+  serve();
+  open("/");
+  await screen.findByRole("table");
+  expect(screen.queryByText(/are close/)).toBeNull(); // 140 against 40
+  cleanup();
+  forgetAnswers();
+  const [p108, p104, p101] = RISKS.products;
+  const near = { ...p104, short_units: 135, short_value_inr: 15000, short_by_supply: { none: 135, orders: 60, weekly: 40 } };
+  serve({ "/api/risks": { ...RISKS, products: [p108, near, p101] } });
+  open("/");
+  await screen.findByText("P108 and P104 are close: about 140 and 135 units short. By value P104 is ahead, at INR 15k "
+    + "against INR 14k. P108 is clearly worse only once open orders are counted: 140 against 60 units.");
 });
 
 test("runway: bars match the results, and have words for screen readers", async () => {
@@ -320,6 +336,7 @@ test("product: shows three cases after a jump, and says what they leave out", as
   await heading(/P101 orders jumped/);
   screen.getByText("Every warehouse lasts to the assumed deadline of 4 Oct in all three cases, before counting the priority order.");
   screen.getByText(/priority order is not included, because its size is not given/);
+  within(screen.getByText("Orders rose 40%").closest("tr")!).getByText("+45% over the last 14 days");
   expect(screen.getAllByText("18 short this week")).toHaveLength(2);
 });
 
@@ -349,9 +366,18 @@ test("evidence: reports weak spots as well as strengths, and data problems", asy
   screen.getByText(/It held 78% \(140 of 180\)/);
   screen.getByText(/our error was 38%, and none of its 3 warehouses landed in the likely range/);
   screen.getByText("P101 WH-SOUTH, 26 Sep");
+  screen.getByText("Its forecasts ran about 1% too low overall, and 9% too low for P101.");
+  screen.getByText(/Promotions are not used in the forecast/);
   screen.getByText(/on the day we expected in 175 of 180 past checks/);
   expect(screen.getAllByText("Can be changed in the settings file.")).toHaveLength(1);
   screen.getByText("Due by 4 Oct.");
+});
+
+test("evidence: says so when another method ties", async () => {
+  const result = ANSWERS["/api/evaluation"] as object;
+  serve({ "/api/evaluation": { ...result, methods: [score("Poisson regression (ML)", 0.1159), score("Ours", 0.1161)] } });
+  open("/evidence");
+  await screen.findByText("It tied with Poisson regression (ML), at 11.6%. We kept ours because it is simpler and easier to explain.");
 });
 
 test("explains a failure and recovers on retry", async () => {

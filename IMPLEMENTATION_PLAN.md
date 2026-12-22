@@ -1,6 +1,6 @@
 # Implementation Plan: Supply Chain Demand & Shortage Intelligence
 
-Status: **stages 1 to 3 of 6 built.** See [HANDOFF.md](HANDOFF.md) for progress. Main story, database and LLM use were agreed with the user on 2026-12-22. See [ARCHITECTURE.md](ARCHITECTURE.md) for the simple explanation. Planning date ("today") is **Mon 2026-09-28**, the last day in the data.
+Status: **all 6 stages built.** See [HANDOFF.md](HANDOFF.md) for progress. Main story, database and LLM use were agreed with the user on 2026-12-22. See [ARCHITECTURE.md](ARCHITECTURE.md) for the simple explanation. Planning date ("today") is **Mon 2026-09-28**, the last day in the data.
 
 Sources: the challenge brief (PDF, sections 1-8) and the dataset workbook (3 sheets). The forecast results in section 4.1 and the shortages in section 4.2 come from the tested pipeline. Other figures are from the first analysis and may differ by a few units.
 
@@ -83,13 +83,13 @@ Backtest: the last 6 separate 7-day weeks, training only on earlier days. WAPE i
 | Model | WAPE, all | WAPE, P101 |
 |---|---|---|
 | Smoothing x weekday | **11.6%** | 22.5% |
-| Poisson regression | 12.1% | **21.4%** |
-| Gradient boosting | 12.2% | 22.8% |
+| Poisson regression | **11.6%** | **21.9%** |
+| Gradient boosting | 11.8% | **21.9%** |
 | 7-day average | 13.7% | 22.8% |
 | Same day last week | 14.8% | 26.3% |
 
-- **Default: smoothing x weekday.** The ML models are close but do not beat it overall. We keep them as challengers and report this openly.
-- **Every model under-forecasts P101** (bias -3% to -10%), because the surge starts in the final week. In that week alone, P101 error was 34% to 38%.
+- **Default: smoothing x weekday.** The best ML model ties, so we kept the simpler, explainable one. Both ML models learn from recent orders compared with each warehouse's own average.
+- **Every model under-forecasts P101** (bias about -9%), because the surge starts in the final week. In that week alone, P101 error was 36% to 38%.
 - **Jump rule:** a product has jumped when its last 7 days average at least 1.3 times the 28 days before. On this data it fires only for P101, from 25 Sep. The forecast then uses the last 7 days' level.
 - **P101 cases (user decision):** fades = back to normal over 7 days; holds = last week's level; grows = another 40%, repeating the rise in the brief. No week has passed since the jump, so the cases cannot be tested.
 - Ranges hold the middle 80% of past results. Checked one week against the others, they held 78% (140 of 180), but none of P101's three warehouses in the jump week.

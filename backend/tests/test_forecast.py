@@ -81,16 +81,24 @@ def test_each_week_is_predicted_from_earlier_days_only(monkeypatch):
 
 
 @pytest.mark.parametrize("name", backtest.METHODS)
-def test_every_method_ignores_what_it_cannot_know(name):
-    """Changing the final week must not change the errors of earlier weeks."""
+def test_no_method_sees_the_week_it_predicts(name, monkeypatch):
+    """Changing the final week changes what we score against, but not what was predicted."""
+    monkeypatch.setattr(backtest, "METHODS", {backtest.METHOD: backtest.METHODS[name]})
     orders = flat()
     orders += np.random.default_rng(1).integers(0, 5, orders.shape)
     changed = orders.copy()
     changed.iloc[-7:] = 99.0
-    before, after = (
-        backtest.METHODS[name](table.iloc[:-7], 7) for table in (orders, changed))
-    pd.testing.assert_frame_equal(before, after)
-    assert before.notna().all().all() and (before.index == orders.index[-7:]).all()
+    before, after = (backtest.run(table)[0] for table in (orders, changed))
+    assert before.actual.sum() < after.actual.sum()
+    assert np.allclose(before.actual + before.error, after.actual + after.error)  # what was predicted
+
+
+@pytest.mark.parametrize("name", backtest.METHODS)
+def test_a_product_nobody_orders_does_not_break_a_method(name):
+    orders = flat()
+    orders.iloc[:, 0] = 0.0
+    forecast = backtest.METHODS[name](orders, 7)
+    assert np.allclose(forecast["P101"], 0, atol=0.1) and np.allclose(forecast["P108"], 10, rtol=0.1)
 
 
 def test_errors_match_a_hand_calculation():

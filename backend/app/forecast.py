@@ -61,13 +61,17 @@ def recent_level(orders: pd.DataFrame, effect: pd.Series, start: int, end: int |
     return part.div(effect.loc[part.index.day_of_week].to_numpy(), axis=0).mean()
 
 
+def rise(orders: pd.DataFrame, days: int) -> pd.Series:
+    """Each product's average orders in the last days, divided by the 28 days before them."""
+    daily = orders.T.groupby(level="Product_ID").mean().T
+    return daily.iloc[-days:].mean() / daily.iloc[-days - 28:-days].mean()
+
+
 def jumps(orders: pd.DataFrame) -> dict[str, float]:
     """Products whose orders have recently jumped, with last 7 days divided by the 28 days before."""
     if len(orders) < 35:
         return {}
-    daily = orders.T.groupby(level="Product_ID").mean().T
-    ratio = daily.iloc[-7:].mean() / daily.iloc[-35:-7].mean()
-    return {product: float(value) for product, value in ratio.items() if value >= JUMP_RATIO}
+    return {product: float(value) for product, value in rise(orders, 7).items() if value >= JUMP_RATIO}
 
 
 def forecast_orders(orders: pd.DataFrame, days: int) -> pd.DataFrame:

@@ -49,6 +49,23 @@ def test_data_issues_are_grouped(client):
     assert all(i["count"] == len(i["records"]) and i["action"] for i in issues.values())
 
 
+def test_a_late_order_with_a_new_date_is_named(sheets, save, tmp_path, monkeypatch, client):
+    late = lambda: next(i for i in client.get("/api/data-issues").json()["issues"] if i["code"] == "po_overdue")["action"]
+    assert late() == "Not counted as incoming stock."  # no notice about PO1 yet
+    sheets["Operational_Documents"].loc[9] = [
+        "DOC-004", "Supplier Notice", "Line stopped", "2026-09-25", "P101 / S201", "Current", "8 to 12 days."]
+    pipeline.run(save(sheets), tmp_path / "late.db")
+    monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "late.db"))
+    assert late().startswith("Not counted as incoming stock, except PO1. ")
+
+
+def test_brief_is_compared_for_the_key_product_only(client):
+    said = [row["data"] for row in client.get("/api/forecasts/P101").json()["brief_checks"]]
+    assert said[0].startswith("+0% over the last 14 days and +0% over the last 7")  # 10 orders every day
+    assert said[1].startswith("S201 has 100% of all P101 units ordered, and 100% of those")
+    assert client.get("/api/forecasts/P108").json()["brief_checks"] == []
+
+
 def test_supply_cases_for_each_warehouse(sheets, save, tmp_path, monkeypatch, client):
     demand = sheets["Demand_Inventory"]
     empty = (demand.Product_ID == "P108") & (demand.Warehouse_ID == "WH-NORTH")

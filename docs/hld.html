@@ -29,7 +29,7 @@
 
 <h1>How the supply risk app works, end to end</h1>
 
-<div class="zone" style="left:60px;width:1266px">Calculated once, when the data is loaded <span>(about 4 seconds)</span></div>
+<div class="zone" style="left:60px;width:1266px">Calculated once, when the data is loaded <span>(about 5 seconds)</span></div>
 <div class="zone" style="left:1376px;width:484px">On every page view <span>(under 0.02 seconds)</span></div>
 
 <svg width="1920" height="1080" fill="none" stroke="#17242d" stroke-width="2.5">
@@ -83,7 +83,7 @@
 <div class="box" style="left:582px;top:208px;width:270px;height:608px">
   <h2>2. Forecast demand</h2><p class="tech">pandas, scikit-learn</p>
   <section><h3>Predict 14 days</h3><p>Uses recent orders, with newer days counting more, and the day of the week.</p></section>
-  <section><h3>Test it on the past</h3><p>5 methods on 6 past weeks. Ours was off by 11.6%, the two ML models by 12.1% and 12.2%.</p></section>
+  <section><h3>Test it on the past</h3><p>5 methods on 6 past weeks. Ours was off by 11.6%. The best ML model ties, so we kept the simpler one.</p></section>
   <section><h3>Handle a sudden jump</h3><p>If orders jump by 30% or more, shows three cases: fades, holds or grows.</p></section>
 </div>
 
@@ -98,7 +98,7 @@
 
 <div style="left:1200px;top:276px;width:116px">
   <p style="font-size:22px;line-height:27px;font-weight:600">Database</p><p class="tech">SQLite</p>
-  <p style="margin-top:20px">One file with 20 tables</p>
+  <p style="margin-top:20px">One file with 21 tables</p>
   <p style="margin-top:20px">Replaced in one step, so a failed load changes nothing</p>
 </div>
 
@@ -127,5 +127,5 @@
 <div class="stop" style="left:888px;top:948px;width:430px"><b>867 short, Critical</b>and still the most short if open orders or weekly deliveries arrive</div>
 <div class="stop" style="left:1376px;top:948px"><b>First on the list</b>when the app opens</div>
 <div class="stop" style="left:1662px;top:948px;width:200px"><b>Planner decides</b>The app only advises</div>
-<div style="left:60px;top:1040px;color:#52616b">Screens: React and Tailwind CSS. Once installed, it all runs on one laptop without internet. 273 automated tests.</div>
+<div style="left:60px;top:1040px;color:#52616b">Screens: React and Tailwind CSS. Once installed, it all runs on one laptop without internet. 283 automated tests.</div>
 </html>

@@ -50,6 +50,13 @@ CREATE TABLE data_issues (
     record TEXT NOT NULL,
     detail TEXT NOT NULL
 );
+CREATE TABLE brief_checks (
+    product_id TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    brief TEXT NOT NULL,                 -- what the brief says
+    data TEXT NOT NULL,                  -- what the supplied data says
+    PRIMARY KEY (product_id, position)
+);
 CREATE TABLE analysis_run (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     as_of TEXT NOT NULL,
