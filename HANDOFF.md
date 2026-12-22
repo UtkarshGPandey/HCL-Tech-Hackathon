@@ -7,7 +7,8 @@ Stages 1 to 3 of 6 are built and working. Waiting for the user to review stage 3
 - Read the full challenge brief and all three workbook sheets.
 - Profiled data quality and ran a preliminary forecast backtest using temporary scripts outside the repo.
 - Wrote `IMPLEMENTATION_PLAN.md` on branch `feat/supply-intelligence` (from `d7db561`).
-- Wrote `ARCHITECTURE.md`, the beginner-friendly explanation for the ideation round. It also serves as the HLD.
+- Wrote `ARCHITECTURE.md`, the beginner-friendly explanation for the ideation round.
+- Wrote `HLD.md` and `docs/hld.html` (source of `docs/hld.png`): one picture for the judges. Stages 4 and 5 are dashed; make them solid, and update the figures, once they are built.
 - Wrote `DESIGN.md`: stock runway, demo flow, colours, font and UI rules. Contrast and equal-width digits were checked.
 - **Stage 1 (tasks 1-2):**
   - `backend/app/`: `ingest.py` reads and validates, `checks.py` finds data problems, `risk.py` calculates shortages, `pipeline.py` runs it all, `api.py` serves it.

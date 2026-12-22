@@ -16,6 +16,7 @@ Then open http://localhost:8000. Run the tests with `make test`.
 
 ## Read more
 
+- [HLD.md](HLD.md): the whole system in one picture, with talking points
 - [ARCHITECTURE.md](ARCHITECTURE.md): how it works, in plain words
 - [DESIGN.md](DESIGN.md): screens and demo flow
 - [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md): full plan
