@@ -73,6 +73,26 @@ const ANSWERS: Record<string, unknown> = {
     count: 1, records: [{ record: "P101 WH-SOUTH, 26 Sep", detail: "40 units were sold that day" }] }] },
 };
 
+const choice = (title: string, more: object = {}) => ({
+  kind: "wait", title, units: null, arrives_from: null, arrives_by: null, firm: 0, in_time: null,
+  extra_cost: "None", check_first: `Check ${title}`, sources: "", ...more,
+});
+const noOptions = (id: string) => ({
+  product_id: id, options: [], next_steps: [], promise_limits: [], keeps_days: { own: 7, transfer: 14 } });
+ANSWERS["/api/options/P108"] = {
+  ...noOptions("P108"),
+  options: [choice("Order from S205", { arrives_from: "2026-10-03", arrives_by: "2026-10-08" }), choice("Move stock", { units: 0 })],
+  next_steps: [{ step: "Escalate the P108 shortage today.", sources: "DOC-009" }],
+};
+ANSWERS["/api/options/P101"] = {
+  ...noOptions("P101"),
+  options: [
+    choice("Move stock from WH-NORTH", { kind: "transfer", units: 1254, firm: 1, in_time: "yes", arrives_from: "2026-10-03", arrives_by: "2026-10-03", sources: "DOC-001" }),
+    choice("Buy from S206", { kind: "offer", in_time: "maybe", arrives_from: "2026-10-02", arrives_by: "2026-10-07" }),
+    choice("Wait for S201", { in_time: "no", arrives_from: "2026-10-09", arrives_by: "2026-10-13" }),
+  ],
+  promise_limits: [{ warehouse_id: "WH-WEST", own_sure: 0, own_max: 0, transfer_sure: 440, transfer_max: 1254 }],
+};
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const serve = (changes: Record<string, unknown> = {}) => {
   const fake = vi.fn(async (path: string) => reply({ ...ANSWERS, ...changes }[path]));
@@ -146,6 +166,52 @@ test("product: compares supply cases and explains each supplier order", async ()
   await screen.findByText("29 Sep to 3 Oct");
   screen.getByText("Reported delay (DOC-004)");
   screen.getByText("No date");
+});
+
+test("options: arrival bars sit on their dates, and firm differs from likely", async () => {
+  serve();
+  open("/products/P101");
+  const row = (await screen.findByText("Move stock from WH-NORTH")).closest("tr")!;
+  const bar = row.querySelector<HTMLElement>("[data-arrival]")!;
+  expect(bar.dataset.arrival).toBe("firm");
+  expect(parseFloat(bar.style.left)).toBeCloseTo((4 / 14) * 100); // 3 Oct is the 5th day
+  expect(parseFloat(bar.style.width)).toBeCloseTo(100 / 14);
+  within(row).getByText("Yes");
+  within(row).getByText("Up to 1,254");
+  const late = screen.getByText("Wait for S201").closest("tr")!.querySelector<HTMLElement>("[data-arrival]")!;
+  expect(parseFloat(late.style.left) + parseFloat(late.style.width)).toBeCloseTo(100); // cut at the last day shown
+  within(screen.getByText("Buy from S206").closest("tr")!).getByText("Not certain");
+});
+
+test("options: a short product gets an escalation note, and no promise calculator", async () => {
+  serve();
+  open("/products/P108");
+  await screen.findByText("Escalate the P108 shortage today.");
+  screen.getByText("WH-WEST (70 short), WH-NORTH (70 short)");
+  screen.getByText("About 140 units by 5 Oct, likely 120 to 160");
+  screen.getByText(/it is about 95\./);
+  screen.getByText("Not possible");
+  expect(screen.queryByText("How much can we promise?")).toBeNull();
+});
+
+test("promise calculator: asks the server only when checked, and shows the answer", async () => {
+  const asked = "/api/promise/P101?quantity=300&warehouse=WH-WEST&due=2026-10-04";
+  const fetched = serve({ [asked]: { status: "transfer", answer: "Yes, by moving 300 units.", notes: ["Send by 29 Sep."] } });
+  open("/products/P101");
+  await screen.findByRole("heading", { name: "How much can we promise?" });
+  expect(fetched.mock.calls.some(([path]) => path.startsWith("/api/promise"))).toBe(false);
+  fireEvent.submit(screen.getByRole("button", { name: "Check" }).closest("form")!);
+  await screen.findByText("Yes, by moving 300 units.");
+  screen.getByText("Send by 29 Sep.");
+});
+
+test("promise calculator: explains a rejected request", async () => {
+  const fake = vi.fn(async (path: string) =>
+    path.startsWith("/api/promise") ? reply({ detail: "Choose a date from 2026-09-29 to 2026-10-12." }, 422) : reply(ANSWERS[path]));
+  vi.stubGlobal("fetch", fake);
+  open("/products/P101");
+  fireEvent.submit((await screen.findByRole("button", { name: "Check" })).closest("form")!);
+  await screen.findByText("Choose a date from 2026-09-29 to 2026-10-12.");
 });
 
 test("the demo path runs without dead ends, and Back works", async () => {

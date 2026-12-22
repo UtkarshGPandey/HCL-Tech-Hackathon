@@ -3,13 +3,14 @@
 import sqlite3
 from collections.abc import Iterator
 from contextlib import closing
+from datetime import date, timedelta
 from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Path, Query
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as NotFound
 
-from app import backtest, config, db, forecast, supply
+from app import backtest, config, db, forecast, options, supply
 from app.checks import CATALOGUE
 
 app = FastAPI(title="Supply risk API")
@@ -159,6 +160,56 @@ def forecasts(conn: Conn, product: Annotated[str, Path(pattern=r"^P\d{3}$")]) ->
             "SELECT * FROM undelivered_orders WHERE product_id = ? "
             "ORDER BY expected_by IS NULL, expected_by, promised_date", (product,))],
     }
+
+
+Product = Annotated[str, Path(pattern=r"^P\d{3}$")]
+
+
+@app.get("/api/options/{product}")
+def product_options(conn: Conn, product: Product) -> dict:
+    """What a planner could do, suggested next steps, and how much of a priority order we can promise."""
+    _run(conn)
+    _known(conn, product)
+
+    def rows(sql: str, *values) -> list[dict]:
+        return [dict(row) for row in conn.execute(sql, (product, *values))]
+
+    order = config.PRIORITY_ORDER
+    return {
+        "product_id": product,
+        "options": rows("SELECT * FROM options WHERE product_id = ? ORDER BY position"),
+        "next_steps": rows("SELECT step, sources FROM next_steps WHERE product_id = ? ORDER BY position"),
+        "promise_limits": rows(
+            "SELECT * FROM promise_limits WHERE product_id = ? AND due_by = ? ORDER BY warehouse_id DESC", order["due_by"]),
+        "keeps_days": {"own": config.SHORTAGE_DAYS, "transfer": config.TRANSFER_KEEPS_DAYS},
+    }
+
+
+@app.get("/api/promise/{product}")
+def promise(
+    conn: Conn,
+    product: Product,
+    warehouse: Annotated[str, Query(pattern=r"^WH-[A-Z]+$")],
+    quantity: Annotated[int, Query(ge=1, le=100_000)],
+    due: date,
+) -> dict:
+    """Can we promise this many units by this date? Compares the request with stored limits."""
+    today = date.fromisoformat(_run(conn)["as_of"])
+    _known(conn, product)
+    last = today + timedelta(days=config.FORECAST_DAYS)
+    if not today < due <= last:
+        raise HTTPException(422, f"Choose a date from {today + timedelta(days=1)} to {last}.")
+    limit = conn.execute("SELECT * FROM promise_limits WHERE product_id = ? AND warehouse_id = ? AND due_by = ?",
+                         (product, warehouse, due.isoformat())).fetchone()
+    if limit is None:
+        raise HTTPException(404, f"There is no priority order for {product} at {warehouse}.")
+    return {"quantity": quantity, "warehouse_id": warehouse, "due_by": due.isoformat(),
+            **options.answer_promise(dict(limit), quantity)}
+
+
+def _known(conn: sqlite3.Connection, product: str) -> None:
+    if not conn.execute("SELECT 1 FROM risk_results WHERE product_id = ?", (product,)).fetchone():
+        raise HTTPException(404, f"Product {product} is not in the data.")
 
 
 @app.get("/api/evaluation")

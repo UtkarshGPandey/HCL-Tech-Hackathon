@@ -110,13 +110,31 @@ We never add the two kinds of delivery together, because they may be the same go
 
 ### Step 4: List options
 
-| Product | Option | Catch |
+For each product at risk, the app lists what the planner could do, when it would arrive, what it costs and what to check first.
+
+| Product | Option | Could arrive | Catch |
+|---|---|---|---|
+| P101 | Move up to 1,254 units from WH-NORTH | 3 Oct | 814 of the units there are doubtful, so count them first |
+| P101 | Wait for S201 (142 units) | 29 Sep to 3 Oct | The supplier has given no firm date |
+| P101 | Buy from S206 | 2 to 7 Oct | Costs 25% more and may miss the deadline |
+| P101 | Order from S205 | 4 to 9 Oct | It has not offered this. The dates come from its past orders |
+| P108 | Order from S205 | 3 to 8 Oct | Same as above |
+| P108 | Chase two unconfirmed orders (196 units) | Not known | Both are already past their promised dates |
+| P108 | Move stock | Not possible | No warehouse has any to spare |
+
+For P108, the app also writes a short note the planner can use to escalate the shortage.
+
+**How much P101 can we promise by 4 October?** The brief doesn't give the order's size, so the planner enters it and the app checks it.
+
+| Order ships from | Sure | If the doubtful stock is there |
 |---|---|---|
-| P101 | Move stock from WH-NORTH | Takes 5 days, and the stock there must be checked first |
-| P101 | Wait for the usual supplier, S201 | Reports a delay of 8 to 12 days, with no firm date |
-| P101 | Buy from S206 | Costs 25% more and may miss the deadline |
-| P108 | Chase two unconfirmed orders (196 units) | Both are already past their promised dates |
-| P108 | Raise it with the planning team now | No warehouse has spare P108, so a transfer can't help |
+| WH-WEST | 440 | 1,254 |
+| WH-SOUTH | 519 | 1,333 |
+| WH-NORTH | 757 | 1,571 |
+
+These share the same spare stock, so they can't be added together. We work them out for the "grows" case. Every warehouse first keeps 7 days of stock for its usual customers, and 14 days before it sends any to another warehouse.
+
+The app never moves stock, buys or promises anything. A person decides.
 
 ### Step 5: Answer questions
 
@@ -182,6 +200,7 @@ We build one stage at a time and check it before starting the next.
 
 - "Today" is 28 September 2026, the last day in the data.
 - The brief gives no quantity or warehouse for the P101 customer order. We show how much can safely be promised instead.
+- The company documents ask warehouses to keep a buffer but give no number. The 7 and 14 days are our choice.
 - WH-NORTH's P101 stock grew by at least 90 units a day for 8 days, with no matching supplier deliveries. Someone should check it is really there.
 - We have only 7 days of data on the P101 jump, so that forecast is uncertain.
 - There is no login, live data connection or automatic buying. The brief does not ask for them.

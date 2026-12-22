@@ -1,6 +1,7 @@
-import type { ProductForecast, Risks, WarehouseForecast } from "./api";
+import type { ProductForecast, ProductOptions, Risks, WarehouseForecast } from "./api";
 import { useData } from "./api";
 import { addDays, day, describeEnd, percent, units } from "./format";
+import { OptionsSection } from "./OptionsSection";
 import { OrdersChart } from "./OrdersChart";
 import { goTo, Link } from "./router";
 import { SupplySection } from "./SupplySection";
@@ -8,6 +9,7 @@ import { CertaintyRow, Headline, Loading, Num, Problem, Th } from "./ui";
 
 export function ProductPage({ productId, risks }: { productId: string; risks: Risks }) {
   const result = useData<ProductForecast>(`/api/forecasts/${encodeURIComponent(productId)}`);
+  const options = useData<ProductOptions>(`/api/options/${encodeURIComponent(productId)}`);
   const risk = risks.products.find((p) => p.product_id === productId);
   if (!risk) {
     return (
@@ -17,8 +19,9 @@ export function ProductPage({ productId, risks }: { productId: string; risks: Ri
       </>
     );
   }
-  if (result.status === "loading") return <Loading />;
   if (result.status === "error") return <Problem message={result.message} retry={result.retry} />;
+  if (options.status === "error") return <Problem message={options.message} retry={options.retry} />;
+  if (result.status === "loading" || options.status === "loading") return <Loading />;
 
   const product = result.data;
   const jumped = product.jump_ratio !== null;
@@ -47,7 +50,9 @@ export function ProductPage({ productId, risks }: { productId: string; risks: Ri
         </label>
       </div>
 
-      <section className="mt-6">
+      <OptionsSection data={options.data} risk={risk} risks={risks} />
+
+      <section className="mt-8">
         <h2 className="text-xl font-medium">Orders, and what we expect next</h2>
         <p className="mt-1 text-slate">
           Solid lines are recorded orders. {jumped

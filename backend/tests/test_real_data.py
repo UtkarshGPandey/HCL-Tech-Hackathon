@@ -61,5 +61,23 @@ def test_supply_cases_match_the_pitch(database, monkeypatch):
     assert (short["P108"], short["P109"], short["P101"]) == ([867, 867, 305], [838, 525, 246], [0, 0, 0])
     for case in ("none", "orders", "weekly"):  # P108 is the most short whatever arrives
         assert max(products, key=lambda p: p["short_by_supply"][case])["product_id"] == "P108"
+
+    options = client.get("/api/options/P101").json()
+    assert [(o["title"], o["units"], o["arrives_from"], o["arrives_by"], o["in_time"]) for o in options["options"]] == [
+        ("Move stock from WH-NORTH", 1254, "2026-10-03", "2026-10-03", "yes"),
+        ("Wait for S201, order PO10471", 142, "2026-09-29", "2026-10-03", "maybe"),
+        ("Buy from S206", None, "2026-10-02", "2026-10-07", "maybe"),
+        ("Order from S205", None, "2026-10-04", "2026-10-09", "maybe"),
+        ("Wait for S201, order PO10271", 102, "2026-10-09", "2026-10-13", "no")]
+    limits = {x["warehouse_id"]: (x["own_sure"], x["own_max"], x["transfer_sure"], x["transfer_max"])
+              for x in options["promise_limits"]}
+    assert limits == {"WH-WEST": (0, 0, 440, 1254), "WH-SOUTH": (79, 79, 440, 1254), "WH-NORTH": (757, 1571, 0, 0)}
+    chase = next(o for o in client.get("/api/options/P108").json()["options"] if o["kind"] == "chase")
+    assert chase["units"] == 196
+    for product in products:  # out-of-date documents are never used as evidence
+        found = client.get(f"/api/options/{product['product_id']}").json()
+        cited = " ".join(row["sources"] for row in found["options"] + found["next_steps"])
+        assert "DOC-005" not in cited and "DOC-013" not in cited
+
     weekly = client.get("/api/evaluation").json()["weekly_deliveries"]
     assert (weekly["right"], weekly["checked"], round(weekly["size_error"], 2)) == (175, 180, 0.17)

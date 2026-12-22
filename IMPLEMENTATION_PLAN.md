@@ -147,7 +147,8 @@ frontend/src/        data/ (supplied files, unmodified)        docs/
 | `GET /api/health` | Health check |
 | `GET /api/risks` | Ranked risks with filters, plus shortages, deliveries and runway bars in each supply case |
 | `GET /api/forecasts/{product}` | History, forecast, range and cases for each warehouse; undelivered supplier orders |
-| `GET /api/situation/{product}` | Options and timeline for P101 and P108; promise calculator for P101 |
+| `GET /api/options/{product}` | Options, next steps and promise limits. Empty for products with no shortage or priority order |
+| `GET /api/promise/{product}` | Can we promise this quantity, from this warehouse, by this date? Priority-order product only |
 | `POST /api/ask` | Cited answer |
 | `GET /api/evaluation`, `GET /api/data-issues` | Quality evidence |
 
@@ -221,7 +222,7 @@ Also tested: malformed files, unknown products (404), invalid input (422), empty
 1. Today is 28 Sep 2026, and closing stock that day is available.
 2. Unmet orders are lost, not backordered.
 3. The P101 customer order is **additional** to forecast demand (the cautious choice).
-4. WH-NORTH keeps 14 days of forecast demand as its buffer, because DOC-007 gives no number.
+4. A warehouse keeps 14 days of orders before a transfer out (agreed with the user, because DOC-007 gives no number), and 7 days for its usual customers before a promise from its own stock (not yet confirmed). Both use the high case: "grows" for P101, the top of the range for others.
 5. S201's 8-12 day delay applies to its open P101 POs, counted from the promised date.
 
 ## 10. Questions for the organisers

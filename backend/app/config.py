@@ -26,6 +26,19 @@ RISK_LEVELS = [("Critical", 2), ("High", 7), ("Watch", 14)]
 # document is current. We plan with the longest delay.
 SUPPLIER_DELAYS = {("S201", "P101"): {"days": (8, 12), "source": "DOC-004"}}
 
+# What a supplier has offered, with its lead time in days after it accepts an order.
+SUPPLIER_OFFERS = {("S206", "P101"): {"days": (4, 9), "premium": 0.25, "sources": ["DOC-006", "DOC-019"]}}
+NO_FIRM_DATE = {("S201", "P101"): ["DOC-011"]}
+PURCHASE_RULES = ["DOC-003", "DOC-017"]
+
+# Moving stock between warehouses. A warehouse keeps this many days of high orders before it
+# sends any out. Agreed with the team, because DOC-007 asks for a buffer but gives no number.
+TRANSFER_DAYS = 5
+TRANSFER_SOURCE = "DOC-001"
+TRANSFER_KEEPS_DAYS = 14
+STOCK_RULES = {"WH-NORTH": "DOC-007", "WH-WEST": "DOC-020"}
+WEEKDAY_ONLY = {"WH-SOUTH": "DOC-008"}
+
 # The brief and DOC-012 say "within seven days" without an exact date. DOC-012 is dated
 # 27 Sep, so we read the deadline as 4 Oct at the latest.
 PRIORITY_ORDER = {

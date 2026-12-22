@@ -23,9 +23,9 @@ def make_sheets() -> dict[str, pd.DataFrame]:
             stock = closing + 10 * back
             demand.append([date, product, warehouse, 10, 10, stock + 10, 0, stock, 100, 0, None])
     orders = [
-        ["PO1", "S201", "P101", "WH-WEST", "2026-09-15", "2026-09-21", None, 50, None, 430, "Open", "DOC-004"],
-        ["PO2", "S204", "P108", "WH-WEST", "2026-08-01", "2026-08-10", None, 40, None, 647, "Unconfirmed", None],
-        ["PO3", "S201", "P101", "WH-WEST", "2026-09-11", "2026-09-18", "2026-09-28", 30, 30, 430, "Delivered late", None],
+        ["PO1", "S201", "P101", "WH-WEST", "2026-09-15", "2026-09-21", None, 50, None, 430.0, "Open", "DOC-004"],
+        ["PO2", "S204", "P108", "WH-WEST", "2026-08-01", "2026-08-10", None, 40, None, 647.0, "Unconfirmed", None],
+        ["PO3", "S201", "P101", "WH-WEST", "2026-09-11", "2026-09-18", "2026-09-28", 30, 30, 430.0, "Delivered late", None],
     ]
     documents = [
         ["DOC-012", "Operations Memo", "P101 customer commitment", "2026-09-27", "P101", "Current", "Due soon."],

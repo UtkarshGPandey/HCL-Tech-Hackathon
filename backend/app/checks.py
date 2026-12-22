@@ -1,5 +1,8 @@
 """Find problems in the data. Nothing here changes the data."""
 
+from collections.abc import Iterator
+from dataclasses import dataclass
+
 import pandas as pd
 
 from app.ingest import Dataset
@@ -90,6 +93,32 @@ def find_issues(data: Dataset) -> list[tuple[str, str, str]]:
     return issues
 
 
+@dataclass(frozen=True)
+class ReceiptRun:
+    product: str
+    warehouse: str
+    start: pd.Timestamp
+    end: pd.Timestamp
+    days: int
+    received: float
+    supplied: float  # what suppliers say they delivered in the same days
+
+
+def receipt_runs(demand: pd.DataFrame, orders: pd.DataFrame) -> Iterator[ReceiptRun]:
+    """Stock received many days in a row, when deliveries normally come about weekly."""
+    delivered = orders[orders.Actual_Delivery_Date.notna()]
+    for (product, warehouse), rows in demand.sort_values("Date").groupby(PAIR):
+        got = rows.Units_Received.fillna(0) > 0
+        run_id = (got != got.shift()).cumsum()
+        for _, run in rows[got].groupby(run_id[got]):
+            if len(run) < RECEIPT_RUN_DAYS:
+                continue
+            start, end = run.Date.min(), run.Date.max()
+            mine = delivered[(delivered.Product_ID == product) & (delivered.Warehouse_ID == warehouse)]
+            supplied = mine[mine.Actual_Delivery_Date.between(start, end)].Delivered_Units.sum()
+            yield ReceiptRun(product, warehouse, start, end, len(run), run.Units_Received.sum(), supplied)
+
+
 def _stock_issues(demand: pd.DataFrame, orders: pd.DataFrame, today: pd.Timestamp) -> list[tuple[str, str, str]]:
     issues = []
     delivered = orders[orders.Actual_Delivery_Date.notna()]
@@ -108,20 +137,12 @@ def _stock_issues(demand: pd.DataFrame, orders: pd.DataFrame, today: pd.Timestam
                 f"warehouses recorded {demand.Units_Received.sum():,.0f}",
             ))
 
-    for (product, warehouse), rows in demand.sort_values("Date").groupby(PAIR):
-        got = rows.Units_Received.fillna(0) > 0
-        run_id = (got != got.shift()).cumsum()
-        for _, run in rows[got].groupby(run_id[got]):
-            if len(run) < RECEIPT_RUN_DAYS:
-                continue
-            start, end = run.Date.min(), run.Date.max()
-            mine = delivered[(delivered.Product_ID == product) & (delivered.Warehouse_ID == warehouse)]
-            supplied = mine[mine.Actual_Delivery_Date.between(start, end)].Delivered_Units.sum()
-            issues.append((
-                "receipt_run", f"{product} {warehouse}",
-                f"{run.Units_Received.sum():.0f} units received over {len(run)} days in a row, "
-                f"{_day(start)} to {_day(end)}. Suppliers delivered {supplied:.0f} in that time",
-            ))
+    for run in receipt_runs(demand, orders):
+        issues.append((
+            "receipt_run", f"{run.product} {run.warehouse}",
+            f"{run.received:.0f} units received over {run.days} days in a row, "
+            f"{_day(run.start)} to {_day(run.end)}. Suppliers delivered {run.supplied:.0f} in that time",
+        ))
 
     last_day = demand[demand.Date == today].set_index(PAIR).Units_Received.fillna(0)
     for row in delivered[delivered.Actual_Delivery_Date == today].itertuples():

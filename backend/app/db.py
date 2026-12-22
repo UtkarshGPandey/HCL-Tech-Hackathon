@@ -165,6 +165,43 @@ CREATE TABLE runway_bars (
     sure INTEGER NOT NULL,               -- 1 if today's stock covers it even when orders are high
     PRIMARY KEY (product_id, warehouse_id, supply, start_day)
 );
+CREATE TABLE options (
+    product_id TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    kind TEXT NOT NULL,                  -- transfer, wait, offer, order or chase
+    title TEXT NOT NULL,
+    units INTEGER,                       -- NULL if the planner or supplier decides; 0 if not possible
+    arrives_from TEXT,
+    arrives_by TEXT,
+    firm INTEGER NOT NULL,               -- 1 if company policy sets the time; 0 if it is only likely
+    in_time TEXT,                        -- yes, maybe or no, for the priority order only
+    extra_cost TEXT NOT NULL,
+    check_first TEXT NOT NULL,
+    supplier_id TEXT,
+    origin TEXT,
+    sources TEXT NOT NULL,
+    PRIMARY KEY (product_id, position)
+);
+CREATE TABLE next_steps (
+    product_id TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    step TEXT NOT NULL,
+    sources TEXT NOT NULL,
+    PRIMARY KEY (product_id, position)
+);
+CREATE TABLE promise_limits (
+    product_id TEXT NOT NULL,
+    warehouse_id TEXT NOT NULL,
+    due_by TEXT NOT NULL,
+    own_sure INTEGER NOT NULL,           -- "sure" leaves out doubtful stock
+    own_max INTEGER NOT NULL,
+    transfer_sure INTEGER NOT NULL,
+    transfer_max INTEGER NOT NULL,
+    origins TEXT NOT NULL,
+    send_by TEXT,                        -- NULL if a transfer would come too late
+    weekend_source TEXT,                 -- rule that applies if it can only arrive at a weekend
+    PRIMARY KEY (product_id, warehouse_id, due_by)
+);
 """
 
 TABLES = re.findall(r"CREATE TABLE (\w+)", SCHEMA)

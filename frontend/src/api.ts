@@ -91,6 +91,41 @@ export interface ProductForecast {
   undelivered_orders: UndeliveredOrder[];
 }
 
+export interface Option {
+  kind: "transfer" | "wait" | "offer" | "order" | "chase";
+  title: string;
+  units: number | null;
+  arrives_from: string | null;
+  arrives_by: string | null;
+  firm: number;
+  in_time: "yes" | "maybe" | "no" | null;
+  extra_cost: string;
+  check_first: string;
+  sources: string;
+}
+
+export interface PromiseLimit {
+  warehouse_id: string;
+  own_sure: number;
+  own_max: number;
+  transfer_sure: number;
+  transfer_max: number;
+}
+
+export interface ProductOptions {
+  product_id: string;
+  options: Option[];
+  next_steps: { step: string; sources: string }[];
+  promise_limits: PromiseLimit[];
+  keeps_days: { own: number; transfer: number };
+}
+
+export interface PromiseAnswer {
+  status: "yes" | "transfer" | "count" | "no";
+  answer: string;
+  notes: string[];
+}
+
 export interface MethodScore {
   name: string;
   error: number;

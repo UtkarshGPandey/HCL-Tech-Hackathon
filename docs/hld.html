@@ -35,7 +35,7 @@
 <h1>How the supply risk app works, end to end</h1>
 <div class="legend"><span><i></i>Working today</span><span><i class="planned"></i>Planned next</span></div>
 
-<div class="zone" style="left:60px;width:1266px">Calculated once, when the data is loaded <span>(about 3 seconds)</span></div>
+<div class="zone" style="left:60px;width:1266px">Calculated once, when the data is loaded <span>(about 4 seconds)</span></div>
 <div class="zone" style="left:1376px;width:484px">On every page view <span>(under 0.02 seconds)</span></div>
 
 <svg width="1920" height="1080" fill="none" stroke="#17242d" stroke-width="2.5">
@@ -49,6 +49,8 @@
     <path d="M852 405H886"/>
     <path d="M1150 405H1184"/>
     <path d="M1326 405H1374"/>
+    <path d="M1019 606V638"/>
+    <path d="M1150 728H1184"/>
     <path d="M421 208V172H1019V206"/>
     <path d="M421 816V850H1256V830"/>
     <path d="M1626 405H1660"/>
@@ -56,8 +58,6 @@
     <path d="M1643 405V543H1660"/>
   </g>
   <g marker-end="url(#b)" stroke="#52616b" stroke-dasharray="7 6">
-    <path d="M1019 606V638"/>
-    <path d="M1150 728H1184"/>
     <path d="M1326 728H1374"/>
     <path d="M1626 728H1660"/>
   </g>
@@ -101,13 +101,13 @@
   <section style="height:auto"><h3>Three supply cases</h3><p>Nothing arrives, open orders arrive, or weekly deliveries continue.</p></section>
   <section style="top:206px;height:auto"><h3>Check day by day</h3><p>Stock + deliveries − orders. Ranks products and marks each warehouse Critical, High, Watch or OK.</p></section>
 </div>
-<div class="box planned" style="left:888px;top:640px;width:262px;height:176px">
-  <h2>4. List options</h2><p>Move stock, wait for the supplier or buy elsewhere, with dates, cost and the catch.</p>
+<div class="box" style="left:888px;top:640px;width:262px;height:176px">
+  <h2>4. List options</h2><p>Move stock, wait or buy, with dates and cost. Checks how much P101 we can promise.</p>
 </div>
 
 <div style="left:1200px;top:276px;width:116px">
   <p style="font-size:22px;line-height:27px;font-weight:600">Database</p><p class="tech">SQLite</p>
-  <p style="margin-top:20px">One file with 16 tables</p>
+  <p style="margin-top:20px">One file with 19 tables</p>
   <p style="margin-top:20px">Replaced in one step, so a failed load changes nothing</p>
 </div>
 
@@ -116,8 +116,8 @@
   <section style="height:auto">
     <h3>Ranked risks</h3><p class="tech">/api/risks</p>
     <h3>Product forecast</h3><p class="tech">/api/forecasts/P108</p>
-    <h3>Forecast accuracy</h3><p class="tech">/api/evaluation</p>
-    <h3>Data problems</h3><p class="tech">/api/data-issues</p>
+    <h3>Options and promises</h3><p class="tech">/api/options/P108</p>
+    <h3>Accuracy and data problems</h3><p class="tech">/api/evaluation, /api/data-issues</p>
   </section>
 </div>
 <div class="box planned" style="left:1376px;top:640px;width:250px;height:176px">
@@ -125,7 +125,7 @@
 </div>
 
 <div class="box" style="left:1662px;top:208px;width:198px;height:126px"><h2>Risk overview</h2><p>What will run out, and where?</p></div>
-<div class="box" style="left:1662px;top:344px;width:198px;height:126px"><h2>Product page</h2><p>How bad is it, and will supply help?</p></div>
+<div class="box" style="left:1662px;top:344px;width:198px;height:126px"><h2>Product page</h2><p>How bad is it, and what can we do?</p></div>
 <div class="box" style="left:1662px;top:480px;width:198px;height:126px"><h2>Evidence</h2><p>Why should we trust this?</p></div>
 <div class="box planned" style="left:1662px;top:640px;width:198px;height:176px"><h2>Ask</h2><p>What do the numbers and documents say together?</p></div>
 
@@ -136,5 +136,5 @@
 <div class="stop" style="left:888px;top:948px;width:430px"><b>867 short, Critical</b>and still the most short if open orders or weekly deliveries arrive</div>
 <div class="stop" style="left:1376px;top:948px"><b>First on the list</b>when the app opens</div>
 <div class="stop" style="left:1662px;top:948px;width:200px"><b>Planner decides</b>The app only advises</div>
-<div style="left:60px;top:1040px;color:#52616b">Screens: React and Tailwind CSS. Once installed, it all runs on one laptop without internet. 94 automated tests.</div>
+<div style="left:60px;top:1040px;color:#52616b">Screens: React and Tailwind CSS. Once installed, it all runs on one laptop without internet. 128 automated tests.</div>
 </html>

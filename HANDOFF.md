@@ -1,14 +1,14 @@
 # Handoff
 
 ## Status
-Stages 1 to 3 of 6 are built and working. Waiting for the user to review stage 3 before stage 4.
+Stages 1 to 4 of 6 are built and working. Waiting for the user to review stage 4 before stage 5.
 
 ## Done & Verified
 - Read the full challenge brief and all three workbook sheets.
 - Profiled data quality and ran a preliminary forecast backtest using temporary scripts outside the repo.
 - Wrote `IMPLEMENTATION_PLAN.md` on branch `feat/supply-intelligence` (from `d7db561`).
 - Wrote `ARCHITECTURE.md`, the beginner-friendly explanation for the ideation round.
-- Wrote `HLD.md` and `docs/hld.html` (source of `docs/hld.png`): one picture for the judges. Stages 4 and 5 are dashed; make them solid, and update the figures, once they are built.
+- Wrote `HLD.md` and `docs/hld.html` (source of `docs/hld.png`): one picture for the judges. Stage 5 is dashed; make it solid, and update the figures, once it is built.
 - Wrote `DESIGN.md`: stock runway, demo flow, colours, font and UI rules. Contrast and equal-width digits were checked.
 - **Stage 1 (tasks 1-2):**
   - `backend/app/`: `ingest.py` reads and validates, `checks.py` finds data problems, `risk.py` calculates shortages, `pipeline.py` runs it all, `api.py` serves it.
@@ -24,15 +24,20 @@ Stages 1 to 3 of 6 are built and working. Waiting for the user to review stage 3
   - `/api/risks` returns every case; `/api/forecasts/{product}` adds undelivered orders.
   - `frontend/src/`: `Runway.tsx` (in `RiskOverview.tsx`), `SupplySection.tsx` (in `ProductPage.tsx`).
   - Result: P108 is the most short in all three cases (867, 867, 305).
-- 80 backend and 14 frontend tests pass. Checked in a browser at 1280 x 720, 1920 x 1080 and phone width.
+- **Stage 4 (task 5):**
+  - `backend/app/options.py`: options, next steps and promise limits for every product that is short, plus P101. Uses current documents only. Rules and supplier offers are in `config.py`.
+  - Endpoints: `/api/options/{product}`, `/api/promise/{product}`. Tables: `options`, `next_steps`, `promise_limits`.
+  - `frontend/src/OptionsSection.tsx` (in `ProductPage.tsx`): next steps, escalation note, options timeline, promise calculator.
+  - Result: P101 promise by 4 Oct is 440 (WH-WEST), 519 (WH-SOUTH) or 757 (WH-NORTH) without the 814 doubtful units. Recomputed separately from stored stock and forecast.
+- 110 backend and 18 frontend tests pass. Checked in a browser at 1280 x 720, 1920 x 1080 and phone width.
 
 ## Remaining
-- [ ] User reviews stage 3
-- [ ] Stage 4: P101 and P108 options, promise calculator (task 5)
-- [ ] Stages 5-6 in `IMPLEMENTATION_PLAN.md`, section 6. One stage at a time; stop for review after each
+- [ ] User reviews stage 4, including the 7-day rule below
+- [ ] Stage 5: Ask page with cited answers (task 6)
+- [ ] Stage 6 in `IMPLEMENTATION_PLAN.md`, section 6. One stage at a time; stop for review after each
 
 ## Exact Next Step
-After the user approves stage 3: ask how many days of stock WH-NORTH should keep before sending P101 out (assumed 14), then build stage 4 only.
+After the user approves stage 4: build stage 5 only, the Ask page (`POST /api/ask`, plan section 4.3).
 
 ## Architecture & Decisions
 - React + Tailwind, FastAPI, SQLite, no Docker (user decision, replaces the procedure default). App runs on port 8000; live reload uses 5173. Optional env vars are in `.env.example`.
@@ -44,6 +49,7 @@ After the user approves stage 3: ask how many days of stock WH-NORTH should keep
 - P101 cases (user decision): fades = normal in 7 days, holds = last week's level, grows = another 40%. For a product that jumped, fades and grows are its range.
 - Risk levels at 2, 7 and 14 days (user decision). Supplier orders promised by today do not count without a new date.
 - P108 (867) and P109 (838) are close until open orders are counted: P109 then falls to 525.
+- A warehouse keeps 14 days of high-case orders before a transfer out (user decision). It keeps 7 days before a promise from its own stock (my assumption, not yet confirmed).
 - No login in the core build; LLM rewording is optional, added last and off by default (user decision).
 - Skills: the eight original project skills, plus `frontend-design` from `anthropics/skills` (commit `c82f95b`, Apache 2.0). Follow it and `DESIGN.md` for all UI work. Other optional skills in the procedure are not installed.
 - The app stores one set of results. Each `make data` replaces it in one step; a failed load keeps the old results.
