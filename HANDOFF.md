@@ -42,7 +42,11 @@ All six stages are built and working. A self-review found eight points: the firs
 - **After the self-review:**
   - `backtest.py`: ML models learn orders as a share of each warehouse's own 28-day average.
   - Risk page says when the top two are within 10%, and which is ahead by value. P101 page compares the brief with the data (`brief_checks` table, `compare_with_brief` in `checks.py`). Evidence page shows bias and the promotions limit, and names PO10471 as counted.
-- 259 backend and 24 frontend tests pass. Checked in a browser at 1280 x 720, 1920 x 1080 and phone width.
+- **After the review against the brief:**
+  - Every P108 shortage headline now says "if nothing arrives", and gives the figure if weekly deliveries come (867, or 305). In a one-off replay of six past weeks, "nothing arrives" predicted about 19,900 units short and weekly deliveries about 6,360, against about 6,400 in fact. The replay is not in the repo.
+  - `forecast.rise` averages each warehouse first, so the missing WH-SOUTH record on 26 Sep no longer inflates the P101 rise: 43% over 14 days, which is about the same as the brief's 40%.
+  - The main Ask answer gives the P101 promise range and first step, and marks 814 P101 units as doubtful (new table `doubtful_stock`).
+- 262 backend and 24 frontend tests pass. Checked in a browser at 1280 x 720, 1920 x 1080 and phone width, except the last review changes, which were checked at 1280 x 720 only. The backup screenshots are older than those changes.
 
 ## Remaining
 - [ ] Run it on the second laptop as a backup, and rehearse the demo twice with `docs/DEMO.md`

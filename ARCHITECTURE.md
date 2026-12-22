@@ -14,7 +14,7 @@ Our app answers three questions:
 2. Which products will run out, and where?
 3. What can the planner do about it?
 
-The brief talks about product P101. When we checked the data, we found a bigger problem: **P108 has no stock in any warehouse** and could fall about 867 units short next week. P101 has enough stock overall, but most of it is in one warehouse, and a priority customer is waiting for an order.
+The brief talks about product P101. When we checked the data, we found a bigger problem: **P108 has no stock in any warehouse** and could fall about 867 units short next week if nothing arrives, or about 305 if the usual weekly deliveries come. P101 has enough stock overall, but most of it is in one warehouse, and a priority customer is waiting for an order.
 
 So we show both: P108 as the biggest shortage, and P101 as the urgent customer promise.
 
@@ -148,8 +148,8 @@ The app works in three steps:
 
 | Part | Example |
 |---|---|
-| Confirmed | P108 has no stock in any warehouse (stock records) |
-| Estimate | P108 could be about 867 units short by 5 Oct, likely 785 to 983 (forecast) |
+| Confirmed | P108 has no stock in any warehouse (stock records). Stock we doubt is marked, such as 814 units of P101 |
+| Estimate | P108 could be about 867 units short by 5 Oct, likely 785 to 983, if nothing arrives (forecast) |
 | Suppliers say | "Shipments may be delayed by 8 to 12 days. The notice is provisional..." (DOC-004) |
 | Options | Move stock from WH-NORTH, up to 1,254 units. Arrives 3 Oct (DOC-001) |
 | Gaps and conflicts | S206 says 4 to 9 days, but its past P101 orders took 7 to 13 |

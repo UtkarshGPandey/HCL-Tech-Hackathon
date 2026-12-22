@@ -90,19 +90,45 @@ def part(body, name):
 
 def test_main_question(ask):
     body = ask(MAIN)
-    assert body["headline"] == "P108 is most at risk: about 125 units short by 5 Oct."  # 0 + 15 in stock, 140 orders
-    assert body["second"].startswith("P101 has the customer deadline. Every warehouse lasts to 4 Oct")
+    assert body["headline"] == "P108 is most at risk: about 125 units short by 5 Oct if nothing arrives."  # 15 in stock, 140 orders
+    assert body["second"] == ("P101 has the customer deadline. We can promise 385 to 430 units by 4 Oct, "
+                              "depending on the warehouse.")
     assert part(body, "Confirmed")[0] == "P108 has 15 units in stock: 15 in WH-WEST and 0 in WH-NORTH."
     assert any(text.startswith("P101: Every warehouse lasts to 4 Oct") for text in part(body, "Estimate"))
     assert part(body, "Suppliers say")[0] == "Title DOC-019, 19 Sep"  # newest first
-    assert part(body, "Options")[0] == "Escalate the P108 shortage today: about 125 units by 5 Oct."
+    assert part(body, "Estimate")[-1] == (
+        "By 4 Oct we can promise this much P101: 385 from WH-WEST or 430 from WH-NORTH. For WH-WEST, stock from WH-NORTH must "
+        "leave by 29 Sep. These share the same spare stock, so do not add them together.")
+    assert part(body, "Options")[0] == "Escalate the P108 shortage today: about 125 units by 5 Oct if nothing arrives."
+    assert "Ask the account team for the priority order's quantity, warehouse and exact date." in part(body, "Options")
     gaps = " ".join(part(body, "Gaps and conflicts"))
     assert "current supplier message about P108" in gaps and "quantity, warehouse and exact date are not given" in gaps
 
 
+def test_headline_says_what_usual_deliveries_would_change(sheets, ask, client):
+    demand = sheets["Demand_Inventory"]
+    north = (demand.Product_ID == "P108") & (demand.Warehouse_ID == "WH-NORTH")
+    demand.loc[demand.index[north][4::7], "Units_Received"] = 30  # newest first: weekly, last one 4 days ago
+    ending = "short by 5 Oct if nothing arrives, or about 95 if the usual weekly deliveries come."
+    assert ask(MAIN)["headline"] == f"P108 is most at risk: about 125 units {ending}"
+    again = client.get("/api/ask", params={"question": "Is P108 at risk?"}).json()
+    assert again["headline"] == f"P108 could be about 125 units {ending}"
+
+
+def test_doubtful_stock_is_not_shown_as_fully_confirmed(sheets, ask):
+    demand = sheets["Demand_Inventory"]
+    north = (demand.Product_ID == "P101") & (demand.Warehouse_ID == "WH-NORTH")
+    demand.loc[north & (demand.Date > "2026-09-22"), "Units_Received"] = 50  # 6 days in a row, no supplier delivery
+    body = ask(MAIN)
+    assert ("P101 has 595 units in stock: 500 in WH-NORTH and 95 in WH-WEST. Of these, 300 in WH-NORTH are doubtful, "
+            "because no supplier delivery explains them.") in part(body, "Confirmed")
+    assert "from WH-NORTH, not counting doubtful stock." in part(body, "Estimate")[-1]
+    assert "Count P101 at WH-NORTH. 300 units are doubtful." in part(body, "Options")
+
+
 def test_a_product_that_is_not_short(ask):
     body = ask("Will P101 or P108 run out?")
-    assert body["headline"] == "P101 is not expected to run short by 5 Oct. P108 could be about 125 units short by 5 Oct."
+    assert body["headline"] == "P101 is not expected to run short by 5 Oct. P108 could be about 125 units short by 5 Oct if nothing arrives."
     assert body["read_as"] == "Will P101 or P108 run short, and what can we do?"
 
 

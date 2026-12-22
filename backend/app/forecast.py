@@ -62,9 +62,14 @@ def recent_level(orders: pd.DataFrame, effect: pd.Series, start: int, end: int |
 
 
 def rise(orders: pd.DataFrame, days: int) -> pd.Series:
-    """Each product's average orders in the last days, divided by the 28 days before them."""
-    daily = orders.T.groupby(level="Product_ID").mean().T
-    return daily.iloc[-days:].mean() / daily.iloc[-days - 28:-days].mean()
+    """Each product's average orders in the last days, divided by the 28 days before them.
+
+    Each warehouse is averaged first. Otherwise a day missing at a quiet warehouse makes the product look busier.
+    """
+    now, before = orders.iloc[-days:].mean(), orders.iloc[-days - 28:-days].mean()
+    known = now.notna() & before.notna()
+    now, before = (level.where(known).groupby(level="Product_ID").sum() for level in (now, before))
+    return now / before
 
 
 def jumps(orders: pd.DataFrame) -> dict[str, float]:

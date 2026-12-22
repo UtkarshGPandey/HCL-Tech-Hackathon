@@ -11,8 +11,8 @@ Planners find out about shortages too late, and the facts they need are spread o
 
 **Our answer for 28 September 2026:**
 
-- **P108 is most at risk.** It has no stock in any warehouse and could be about 867 units short by 5 October. No warehouse has any to move, so escalate today and ask suppliers for dates.
-- **P109 is close behind,** at about 838 units. By value it is ahead, at INR 908k against 893k. P108 is clearly worse only once open orders are counted: 867 against 525.
+- **P108 is most at risk.** It has no stock in any warehouse. By 5 October it could be about 867 units short if nothing arrives, or about 305 if the usual weekly deliveries come. No warehouse has any to move, so escalate today and ask suppliers for dates.
+- **P109 is close behind,** at about 838 units if nothing arrives. By value it is ahead, at INR 908k against 893k. P108 is clearly worse only once open orders are counted: 867 against 525.
 - **P101 has the customer deadline.** Every warehouse lasts to 4 October, but the customer order comes on top. We can safely promise 440 to 757 units, depending on the warehouse.
 
 ## Run it

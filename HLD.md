@@ -20,7 +20,7 @@ Point at each part from left to right, then follow P108 along the bottom.
 | Database | "All results are saved in one step. If a new file is broken, the last good results stay." |
 | API and screens | "Pages only read saved results, so they open fast and always show the same numbers." |
 | 5. Answer questions | "A planner can type a question. The answer separates confirmed facts from estimates, quotes the suppliers and shows a source for every fact. If it can't answer, it says so." |
-| P108 | "P108 has no stock anywhere. It ends up 867 units short, and it is still the most short in all three delivery cases. No warehouse has any to move, so the app suggests escalating today and chasing two late orders. The planner decides." |
+| P108 | "P108 has no stock anywhere. It ends up 867 units short if nothing arrives, or about 305 if the usual weekly deliveries come. It is the most short in all three delivery cases. No warehouse has any to move, so the app suggests escalating today and chasing two late orders. The planner decides." |
 
 ## Why we built it this way
 

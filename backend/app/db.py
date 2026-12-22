@@ -200,6 +200,12 @@ CREATE TABLE next_steps (
     sources TEXT NOT NULL,
     PRIMARY KEY (product_id, position)
 );
+CREATE TABLE doubtful_stock (           -- in today's stock record, but no supplier delivery explains it
+    product_id TEXT NOT NULL,
+    warehouse_id TEXT NOT NULL,
+    units INTEGER NOT NULL,
+    PRIMARY KEY (product_id, warehouse_id)
+);
 CREATE TABLE promise_limits (
     product_id TEXT NOT NULL,
     warehouse_id TEXT NOT NULL,

@@ -3,7 +3,7 @@ import pandas as pd
 import pytest
 
 from app import backtest
-from app.forecast import forecast_orders, jump_cases, jumps, weekday_effect
+from app.forecast import forecast_orders, jump_cases, jumps, rise, weekday_effect
 
 PAIRS = pd.MultiIndex.from_tuples(
     [("P101", "WH-WEST"), ("P108", "WH-WEST")], names=["Product_ID", "Warehouse_ID"])
@@ -56,6 +56,16 @@ def test_jump_is_found_and_each_case_follows_its_rule():
     assert np.allclose(west["Fades"], [16, 15, 14, 13, 12, 11, 10] + [10] * 7)
     # the main forecast assumes the new level holds, and leaves other products alone
     assert np.allclose(forecast_orders(orders, 14), [[17, 10]] * 14)
+
+
+def test_a_missing_day_does_not_change_the_rise():
+    warehouses = pd.MultiIndex.from_tuples([("P101", "WH-SOUTH"), ("P101", "WH-WEST")], names=["Product_ID", "Warehouse_ID"])
+    orders = pd.DataFrame([[10.0, 30.0]] * 91, index=flat().index, columns=warehouses)
+    orders.iloc[-14:] *= 1.4
+    orders.iloc[-3, 0] = np.nan  # the quiet warehouse, so a plain average of the two would look busier
+    assert rise(orders, 14)["P101"] == pytest.approx(1.4)
+    orders.iloc[-14:, 0] = np.nan  # a warehouse with no records in the period is left out of both sides
+    assert rise(orders, 14)["P101"] == pytest.approx(1.4)
 
 
 def test_small_rises_are_not_a_jump():

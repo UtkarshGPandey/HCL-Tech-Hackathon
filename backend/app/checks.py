@@ -9,6 +9,7 @@ from app import config, forecast
 from app.ingest import Dataset
 
 PAIR = ["Product_ID", "Warehouse_ID"]
+CLOSE = 0.05  # a figure this near the brief's is "about the same"
 RECEIPT_RUN_DAYS = 5  # receipts normally arrive about weekly, so 5 days in a row is unusual
 
 # What each problem is, and what the app does about it. Shown to the planner in this order.
@@ -106,15 +107,18 @@ def compare_with_brief(data: Dataset) -> list[dict]:
     ever, lately = (rows.Ordered_Units[rows.Supplier_ID == supplier].sum() / rows.Ordered_Units.sum() for rows in (orders, recent))
     found = [
         (f"Orders rose {config.BRIEF['rise']:.0%}",
-         f"{_nearest_5(fortnight)} over the last 14 days and {_nearest_5(week)} over the last 7, each against the four weeks before"),
+         f"{_compared(fortnight, config.BRIEF['rise'])}: {fortnight:+.0%} over the last 14 days and {week:+.0%} over the last 7, "
+         "each against the four weeks before"),
         (f"The primary supplier provides {config.BRIEF['supplier_share']:.0%} of components",
-         f"{supplier} has {ever:.0%} of all {product} units ordered, and {lately:.0%} of those ordered in the last 30 days"),
+         f"{_compared(ever, config.BRIEF['supplier_share'])}: {supplier} has {ever:.0%} of all {product} units ordered, and {lately:.0%} of those ordered in the last 30 days"),
     ]
     return [{"product_id": product, "position": i, "brief": brief, "data": said} for i, (brief, said) in enumerate(found, 1)]
 
 
-def _nearest_5(share: float) -> str:
-    return f"{round(share * 20) * 5:+}%"
+def _compared(found: float, brief: float) -> str:
+    if abs(found - brief) <= CLOSE:
+        return "About the same"
+    return "Higher" if found > brief else "Lower"
 
 
 @dataclass(frozen=True)

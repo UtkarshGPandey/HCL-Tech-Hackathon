@@ -61,8 +61,8 @@ def test_a_late_order_with_a_new_date_is_named(sheets, save, tmp_path, monkeypat
 
 def test_brief_is_compared_for_the_key_product_only(client):
     said = [row["data"] for row in client.get("/api/forecasts/P101").json()["brief_checks"]]
-    assert said[0].startswith("+0% over the last 14 days and +0% over the last 7")  # 10 orders every day
-    assert said[1].startswith("S201 has 100% of all P101 units ordered, and 100% of those")
+    assert said[0].startswith("Lower: +0% over the last 14 days and +0% over the last 7")  # 10 orders every day
+    assert said[1].startswith("Higher: S201 has 100% of all P101 units ordered, and 100% of those")
     assert client.get("/api/forecasts/P108").json()["brief_checks"] == []
 
 

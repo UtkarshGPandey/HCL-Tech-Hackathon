@@ -14,12 +14,12 @@ About five minutes. Say it in your own words.
 |---|---|---|
 | 1. Risk overview | Point at P108, then the dashed line on P101 | "Planners ask what runs out before help arrives. Each bar is a warehouse's stock over 14 days, and a red line means none. P108 is empty everywhere. The brief points to P101, but it can cover this week." |
 | | Select "Open orders arrive", then "Weekly deliveries continue" | "Deliveries are uncertain, so we show three cases. P108 is the most short in all three." |
-| | Point at the line about P108 and P109 | "These two are close: 867 against 838 units, and by value P109 is ahead. P108 is clearly worse once we count open orders, because P109 has three on the way and P108 has none." |
-| 2. P108 | Select P108. Point at "What to do next" and the note | "No warehouse has any to move. So the app says to escalate today, writes the note, and lists who to call." |
+| | Point at the line about P108 and P109 | "If nothing arrives, these two are close: 867 against 838 units, and by value P109 is ahead. P108 is clearly worse once we count open orders, because P109 has three on the way and P108 has none." |
+| 2. P108 | Select P108. Point at the headline, "What to do next" and the note | "867 is the worst case, if nothing arrives. If the usual weekly deliveries come, it is about 305. No warehouse has any to move. So the app says to escalate today, writes the note, and lists who to call." |
 | 3. P101 | Select "Compare with P101". Point at the options | "P101 orders jumped about 70% in a week. Solid bars are set by company policy, hatched ones are only likely. Only the transfer is sure to arrive before the deadline." |
 | | Select "Check" with 300 units from WH-WEST | "The order's size is not in the data, so the planner enters it. Yes, if 300 units leave WH-NORTH by 29 September." |
-| | Scroll to "Where the brief and the data differ" | "The brief says orders rose 40% and the main supplier provides 35%. The data says 45% to 70%, and 23% to 32%. We show both and use the data." |
-| 4. Ask | Select "Ask about the whole situation" | "This is the exact question from the brief. Facts, estimates and supplier messages are kept apart." |
+| | Scroll to "How the brief compares with the data" | "The brief says orders rose 40%. Over 14 days the data says 43%, so they agree. The brief says the main supplier provides 35%, but the data says 23%. Where they differ, we use the data." |
+| 4. Ask | Select "Ask about the whole situation" | "This is the exact question from the brief. Facts, estimates and supplier messages are kept apart. For P101 it says how much we can promise and what to do first." |
 | | Select DOC-004, then point at "Gaps and conflicts" | "Every fact has a source we can open. It also says what is missing, and where S206's promise and its past do not agree." |
 | 5. Evidence | Select "See how accurate this forecast is" | "We tested five methods on six past weeks. Ours was off by 11.6%. The best machine learning model ties, so we kept the simpler, explainable one. It missed the P101 jump, so we show three cases there." |
 
@@ -46,7 +46,7 @@ No. We checked past promotion days and found no clear effect, and no future date
 A planner must be able to trust each number. Our answers use saved results and quoted documents, so the same question always gets the same answer. AI could reword them later.
 
 **The brief says orders rose 40%. Why do you say 70%?**
-It depends on the period. The last 14 days are up 45% on the four weeks before, which fits the brief. The last 7 days alone are up about 70%, so most of the rise is very recent.
+It depends on the period. The last 14 days are up 43% on the four weeks before, which fits the brief. The last 7 days alone are up about 70%, so most of the rise is very recent.
 
 **The brief says the main supplier provides 35%. Do you use that?**
 No. In the supplied orders, S201 has 23% of P101 units overall, and 32% since 30 August. We use the order records.

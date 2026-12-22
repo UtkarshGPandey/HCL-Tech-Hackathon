@@ -70,7 +70,9 @@ def build(now: Situation) -> dict[str, pd.DataFrame]:
         steps += [{"product_id": product, "position": i, "step": step, "sources": _cite(now, *sources)}
                   for i, (step, *sources) in enumerate(_next_steps(now, product, short.sum(), found, doubt, due), 1)]
     limits = _promise_limits(now, priority, doubt) if priority in now.stock.index.get_level_values(0) else []
-    return {"options": pd.DataFrame(options), "next_steps": pd.DataFrame(steps), "promise_limits": pd.DataFrame(limits)}
+    doubtful = [{"product_id": product, "warehouse_id": warehouse, "units": units} for (product, warehouse), units in doubt.items()]
+    return {"options": pd.DataFrame(options), "next_steps": pd.DataFrame(steps), "promise_limits": pd.DataFrame(limits),
+            "doubtful_stock": pd.DataFrame(doubtful)}
 
 
 def _options(now: Situation, product: str, short: pd.Series, doubt: dict, due: pd.Timestamp | None) -> list[dict]:
@@ -207,7 +209,7 @@ def _next_steps(now: Situation, product: str, short: float, found: list[dict], d
     steps: list[tuple] = []
     if short > 0:
         by = now.day(config.SHORTAGE_DAYS)
-        steps.append((f"Escalate the {product} shortage today: about {short:,.0f} units by {day(by)}.", "DOC-009"))
+        steps.append((f"Escalate the {product} shortage today: about {short:,.0f} units by {day(by)} if nothing arrives.", "DOC-009"))
     for move in moves:
         if units := doubt.get((product, move["origin"])):
             steps.append((f"Count {product} at {move['origin']}. {units:,} units are doubtful.", "DOC-014"))

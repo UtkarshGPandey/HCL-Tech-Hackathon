@@ -1,4 +1,4 @@
-import type { ProductForecast, ProductOptions, Risks, WarehouseForecast } from "./api";
+import type { ProductForecast, ProductOptions, ProductRisk, Risks, WarehouseForecast } from "./api";
 import { useData } from "./api";
 import { askAddress, MAIN_QUESTION } from "./AskPage";
 import { addDays, day, describeEnd, percent, units } from "./format";
@@ -37,7 +37,7 @@ export function ProductPage({ productId, risks }: { productId: string; risks: Ri
     <>
       <div className="flex flex-wrap items-start justify-between gap-x-10 gap-y-3">
         <div className="max-w-[52rem] flex-1 basis-96">
-          <Headline second={describeCover(product, risks)}>{describeProduct(product)}</Headline>
+          <Headline second={describeCover(product, risks)}>{describeProduct(product, risk)}</Headline>
         </div>
         <label className="flex items-center gap-2 pt-1">
           Product
@@ -90,9 +90,9 @@ export function ProductPage({ productId, risks }: { productId: string; risks: Ri
 function BriefTable({ checks }: { checks: ProductForecast["brief_checks"] }) {
   return (
     <section className="mt-8">
-      <h2 className="text-xl font-medium">Where the brief and the data differ</h2>
-      <p className="mt-1 text-slate">We use the data.</p>
-      <TableBox label="Where the brief and the data differ" className="mt-3">
+      <h2 className="text-xl font-medium">How the brief compares with the data</h2>
+      <p className="mt-1 text-slate">Where they differ, we use the data.</p>
+      <TableBox label="How the brief compares with the data" className="mt-3">
         <table className="w-full min-w-[46rem] border-collapse">
           <thead className="border-b-2 border-ink text-slate">
             <tr><Th>The brief says</Th><Th>The data says</Th></tr>
@@ -230,13 +230,14 @@ function DailyNumbers({ product }: { product: ProductForecast }) {
 
 const range = (low: number, high: number) => `${units(low)} to ${units(high)}`;
 
-function describeProduct(product: ProductForecast): string {
+function describeProduct(product: ProductForecast, risk: ProductRisk): string {
   const { product_id: id, jump_ratio: ratio, shortage_days: days } = product;
   if (ratio !== null) return `${id} orders jumped about ${percent(Math.round((ratio - 1) * 20) / 20)} in the last week.`;
   const short = product.warehouses.reduce((sum, w) => sum + w.short_units, 0);
-  return short > 0
-    ? `${id} could be about ${units(short)} units short in the next ${days} days.`
-    : `${id} is not expected to run short in the next ${days} days.`;
+  if (short <= 0) return `${id} is not expected to run short in the next ${days} days.`;
+  const weekly = Math.round(risk.short_by_supply.weekly ?? short);
+  const usual = weekly < Math.round(short) ? `, or ${weekly ? `about ${units(weekly)}` : "none"} if the usual weekly deliveries come` : "";
+  return `${id} could be about ${units(short)} units short in the next ${days} days if nothing arrives${usual}.`;
 }
 
 /** For the priority product: does stock last to the deadline, even in the worst case? */

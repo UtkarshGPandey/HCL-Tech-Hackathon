@@ -190,7 +190,7 @@ function describeTop(top: ProductRisk, days: number): string {
   if (top.stock === 0 && count > 1) {
     return `${top.product_id} is out of stock in ${every} warehouses.`;
   }
-  return `${top.product_id} could be about ${units(top.short_units)} units short in the next ${days} days.`;
+  return `${top.product_id} could be about ${units(top.short_units)} units short in the next ${days} days if nothing arrives.`;
 }
 
 /** Shortages within 10% of each other are too close to call, because a week's forecast can miss by about that much. */
@@ -201,16 +201,16 @@ function describeRunnerUp(top: ProductRisk, next: ProductRisk): string {
   const value = (p: ProductRisk) => `INR\u00a0${units(p.short_value_inr / 1000)}k`;
   const orders = [top, next].map((p) => p.short_by_supply.orders ?? p.short_units) as [number, number];
   return [
-    `${first} and ${second} are close: about ${units(top.short_units)} and ${units(next.short_units)} units short.`,
+    `${first} and ${second} are close: about ${units(top.short_units)} and ${units(next.short_units)} units short if nothing arrives.`,
     next.short_value_inr > top.short_value_inr && `By value ${second} is ahead, at ${value(next)} against ${value(top)}.`,
     orders[0] > orders[1] && !isClose(...orders)
-      && `${first} is clearly worse only once open orders are counted: ${units(orders[0])} against ${units(orders[1])} units.`,
+      && `${first} is clearly worse only once open orders are counted: ${units(orders[0])} against ${units(orders[1])}.`,
   ].filter(Boolean).join(" ");
 }
 
 function describePriority(product: ProductRisk, order: PriorityOrder, risks: Risks): string {
   const due = `a priority order is due by ${day(order.due_by)}${order.due_by_is_assumed ? " (our assumption)" : ""}`;
   return product.short_units > 0
-    ? `${product.product_id} could be about ${units(product.short_units)} units short, and ${due}.`
+    ? `${product.product_id} could be about ${units(product.short_units)} units short if nothing arrives, and ${due}.`
     : `${product.product_id} can cover the next ${risks.shortage_days} days, but ${due}.`;
 }

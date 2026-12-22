@@ -85,7 +85,12 @@ def test_supply_cases_match_the_pitch(database, monkeypatch):
     main = ask("Which product is most at risk next week, what do the latest supplier communications tell us, "
                "and what practical options should we consider before the customer deadline?")
     parts = {part["name"]: part["facts"] for part in main["parts"]}
-    assert main["headline"] == "P108 is most at risk: about 867 units short by 5 Oct."
+    assert main["headline"] == (
+        "P108 is most at risk: about 867 units short by 5 Oct if nothing arrives, or about 305 if the usual weekly deliveries come.")
+    assert main["second"] == "P101 has the customer deadline. We can promise 440 to 757 units by 4 Oct, depending on the warehouse."
+    assert "Of these, 814 in WH-NORTH are doubtful" in parts["Confirmed"][2]["text"]
+    assert "440 from WH-WEST, 519 from WH-SOUTH or 757 from WH-NORTH" in parts["Estimate"][-1]["text"]
+    assert "Count P101 at WH-NORTH. 814 units are doubtful." in [f["text"] for f in parts["Options"]]
     assert [f["sources"][0]["document_id"] for f in parts["Suppliers say"]] == ["DOC-019", "DOC-011", "DOC-006", "DOC-004"]
     assert [s["document_id"] for s in parts["Gaps and conflicts"][-1]["sources"]] == ["DOC-005", "DOC-013"]
     assert "S206 says 4 to 9 days, but its past P101 orders took 7 to 13." in [f["text"] for f in parts["Gaps and conflicts"]]
@@ -95,8 +100,8 @@ def test_supply_cases_match_the_pitch(database, monkeypatch):
     late = next(i for i in client.get("/api/data-issues").json()["issues"] if i["code"] == "po_overdue")
     assert late["count"] == 9 and "except PO10471." in late["action"]
     assert [row["data"] for row in client.get("/api/forecasts/P101").json()["brief_checks"]] == [
-        "+45% over the last 14 days and +70% over the last 7, each against the four weeks before",
-        "S201 has 23% of all P101 units ordered, and 32% of those ordered in the last 30 days"]
+        "About the same: +43% over the last 14 days and +69% over the last 7, each against the four weeks before",
+        "Lower: S201 has 23% of all P101 units ordered, and 32% of those ordered in the last 30 days"]
     value = {p["product_id"]: round(p["short_value_inr"], -3) for p in products}
     assert (value["P108"], value["P109"]) == (893000, 908000)  # P109 is ahead by value
 

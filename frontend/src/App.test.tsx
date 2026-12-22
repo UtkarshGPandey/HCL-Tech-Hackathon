@@ -44,7 +44,7 @@ const history = days("2026-08-18", 42).map((date, i) => ({ date, orders: i === 4
 const outlook = days("2026-09-29", 14).map((date) => ({ date, units: 10, low: 8, high: 14 }));
 const forecast = (id: string, rows: object[], jump: number | null, growsUntil = "2026-10-04") => ({
   ...RISKS, product_id: id, jump_ratio: jump,
-  brief_checks: id === "P101" ? [{ brief: "Orders rose 40%", data: "+45% over the last 14 days" }] : [],
+  brief_checks: id === "P101" ? [{ brief: "Orders rose 40%", data: "About the same: +43% over the last 14 days" }] : [],
   undelivered_orders: id === "P101" ? [
     { po_id: "PO1", supplier_id: "S201", warehouse_id: "WH-WEST", promised_date: "2026-09-21", ordered_units: 142,
       expected_from: "2026-09-29", expected_by: "2026-10-03", note: "Reported delay", source: "DOC-004" },
@@ -161,8 +161,8 @@ test("overview: says when the top two are too close to call", async () => {
   const near = { ...p104, short_units: 135, short_value_inr: 15000, short_by_supply: { none: 135, orders: 60, weekly: 40 } };
   serve({ "/api/risks": { ...RISKS, products: [p108, near, p101] } });
   open("/");
-  await screen.findByText("P108 and P104 are close: about 140 and 135 units short. By value P104 is ahead, at INR 15k "
-    + "against INR 14k. P108 is clearly worse only once open orders are counted: 140 against 60 units.");
+  await screen.findByText("P108 and P104 are close: about 140 and 135 units short if nothing arrives. By value P104 is ahead, at INR 15k "
+    + "against INR 14k. P108 is clearly worse only once open orders are counted: 140 against 60.");
 });
 
 test("runway: bars match the results, and have words for screen readers", async () => {
@@ -307,7 +307,7 @@ test("the demo path runs without dead ends, and Back works", async () => {
   const fetched = serve();
   open("/");
   fireEvent.click(await screen.findByRole("link", { name: "P108" }));
-  await heading("P108 could be about 140 units short in the next 7 days.");
+  await heading("P108 could be about 140 units short in the next 7 days if nothing arrives, or about 95 if the usual weekly deliveries come.");
   expect(document.title).toBe("P108 | Supply risk");
   fireEvent.click(screen.getByRole("link", { name: "Compare with P101" }));
   await heading("P101 orders jumped about 70% in the last week.");
@@ -336,7 +336,7 @@ test("product: shows three cases after a jump, and says what they leave out", as
   await heading(/P101 orders jumped/);
   screen.getByText("Every warehouse lasts to the assumed deadline of 4 Oct in all three cases, before counting the priority order.");
   screen.getByText(/priority order is not included, because its size is not given/);
-  within(screen.getByText("Orders rose 40%").closest("tr")!).getByText("+45% over the last 14 days");
+  within(screen.getByText("Orders rose 40%").closest("tr")!).getByText("About the same: +43% over the last 14 days");
   expect(screen.getAllByText("18 short this week")).toHaveLength(2);
 });
 

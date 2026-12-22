@@ -81,7 +81,7 @@ def test_no_transfer_when_every_warehouse_is_short(results):
     assert (move["units"], move["arrives_by"], move["in_time"]) == (0, None, None)
     assert move["check_first"] == "No warehouse has P108 to spare."
     assert body["options"][-1] == move  # listed last
-    assert body["next_steps"][0]["step"] == "Escalate the P108 shortage today: about 125 units by 5 Oct."
+    assert body["next_steps"][0]["step"] == "Escalate the P108 shortage today: about 125 units by 5 Oct if nothing arrives."
     assert body["promise_limits"] == []
 
 

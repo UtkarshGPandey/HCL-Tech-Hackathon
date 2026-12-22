@@ -4,6 +4,7 @@ Every fact names its source. Supplier messages are quoted, not reworded, and no 
 """
 
 import sqlite3
+from collections.abc import Sequence
 from datetime import date, timedelta
 
 from app import config, db, forecast, options, questions
@@ -48,7 +49,7 @@ class _Writer:
     def shortage(self, products: list[str], no_order: bool = False) -> dict:
         priority = self.order["product_id"] if self.order else None
         top = self.risks["products"][0]
-        second = None
+        second, limits = None, []
         if products:
             read_as = f"Will {join(products, 'or')} run short, and what can we do?"
             headline = " ".join(self._outlook(p) for p in products)
@@ -56,35 +57,32 @@ class _Writer:
             read_as = "Which product is most at risk, and what can we do?"
             headline = f"No product is expected to run short by {self.week_end}."
             if top["short_units"] > 0:
-                headline = f"{top['product_id']} is most at risk: about {units(top['short_units'])} short by {self.week_end}."
+                headline = f"{top['product_id']} is most at risk: {self._how_short(top)}."
             products = list(dict.fromkeys(p for p in (top["product_id"], priority) if p))
         if priority in products:
-            second = f"{priority} has the customer deadline. {self._cover()}"
+            limits = self._limits(date.fromisoformat(self.order["due_by"]))
+            most = self._how_much(limits, day(self.order["due_by"])) if limits else self._cover()
+            second = f"{priority} has the customer deadline. {most}"
         if no_order:
             self._add("Gaps and conflicts", f"The data has no priority customer order for {join(products, 'or')}.")
-        return self._finish(read_as, headline, second, products)
+        return self._finish(read_as, headline, second, products, limits)
 
     def promise(self, asked: Question) -> dict:
         product, due = self.order["product_id"], date.fromisoformat(self.order["due_by"])
-        rows = self._rows("SELECT * FROM promise_limits WHERE product_id = ?", product)
-        possible = sorted({row["due_by"] for row in rows})
+        possible = [row["due_by"] for row in self._rows(
+            "SELECT DISTINCT due_by FROM promise_limits WHERE product_id = ? ORDER BY due_by", product)]
         if asked.due and asked.due.isoformat() in possible:
             due = asked.due
         elif asked.due:
             self._add("Gaps and conflicts", f"We can only check dates from {day(possible[0])} to {day(possible[-1])}, "
                       f"so this answer uses {day(due)}.")
-        limits = [r | {"sure": r["own_sure"] + r["transfer_sure"], "most": r["own_max"] + r["transfer_max"]}
-                  for r in rows if r["due_by"] == due.isoformat() and asked.warehouse in (None, r["warehouse_id"])]
-        limits.sort(key=lambda r: (r["sure"], r["warehouse_id"]))
+        limits = self._limits(due, asked.warehouse)
         by = day(due)
         place = f" from {asked.warehouse}" if asked.warehouse else ""
 
         if asked.quantity is None:
             read_as = f"How much {product} can we promise{place} by {by}?"
-            low, high = limits[0]["sure"], limits[-1]["sure"]
-            headline = f"We can promise {units(high)} of {product}{place} by {by}."
-            if low != high:
-                headline = f"We can promise {low:,} to {units(high)} of {product} by {by}, depending on the warehouse."
+            headline = self._how_much(limits, by, f" of {product}{place}")
         else:
             read_as = f"Can we promise {units(asked.quantity)} of {product}{place} by {by}?"
             headline = self._can_promise(asked.quantity, limits, by)
@@ -109,10 +107,15 @@ class _Writer:
             headline = "We cannot answer that directly, but these documents may help."
         return self._result(None, headline, "This page covers shortages, options and the priority customer order.")
 
-    def _finish(self, read_as: str, headline: str, second: str | None, products: list[str]) -> dict:
+    def _finish(self, read_as: str, headline: str, second: str | None, products: list[str],
+                limits: Sequence[dict] = ()) -> dict:
         for product in products:
             self._confirmed(product)
             self._estimates(product)
+        if limits:
+            page = f"/products/{self.order['product_id']}"
+            self._add("Estimate", self._how_much_each(limits), (f"{self.order['product_id']} promise limits", page),
+                      ("Our assumptions", "/evidence"))
         self._supplier_messages(products)
         for product in products:
             self._options(product)
@@ -123,10 +126,17 @@ class _Writer:
         return self._result(read_as, headline, second)
 
     def _outlook(self, product: str) -> str:
-        short = self.known[product]["short_units"]
-        if short > 0:
-            return f"{product} could be about {units(short)} short by {self.week_end}."
+        if self.known[product]["short_units"] > 0:
+            return f"{product} could be {self._how_short(self.known[product])}."
         return f"{product} is not expected to run short by {self.week_end}."
+
+    def _how_short(self, product: dict) -> str:
+        """Always says that the ranking case is the worst one, and what usual deliveries would change."""
+        short, weekly = round(product["short_units"]), round(product["short_by_supply"]["weekly"])
+        text = f"about {units(short)} short by {self.week_end} if nothing arrives"
+        if weekly < short:
+            text += f", or {f'about {weekly:,}' if weekly else 'none'} if the usual weekly deliveries come"
+        return text
 
     def _cover(self) -> str:
         """Does stock last to the customer deadline, in every case we have?"""
@@ -139,6 +149,30 @@ class _Writer:
         if out:
             return f"{join(out)} could run out before {day(due)}, even without the priority order."
         return f"Every warehouse lasts to {day(due)} {cases}, before counting the priority order."
+
+    def _limits(self, due: date, warehouse: str | None = None) -> list[dict]:
+        """What each warehouse could promise of the priority product by a date, the least first."""
+        rows = self._rows("SELECT * FROM promise_limits WHERE product_id = ? AND due_by = ?",
+                          self.order["product_id"], due.isoformat())
+        limits = [r | {"sure": r["own_sure"] + r["transfer_sure"], "most": r["own_max"] + r["transfer_max"]}
+                  for r in rows if warehouse in (None, r["warehouse_id"])]
+        return sorted(limits, key=lambda r: (r["sure"], r["warehouse_id"]))
+
+    @staticmethod
+    def _how_much(limits: list[dict], by: str, what: str = "") -> str:
+        low, high = limits[0]["sure"], limits[-1]["sure"]
+        if low == high:
+            return f"We can promise {units(high)}{what} by {by}."
+        return f"We can promise {low:,} to {units(high)}{what} by {by}, depending on the warehouse."
+
+    def _how_much_each(self, limits: list[dict]) -> str:
+        each = join((f"{r['sure']:,} from {r['warehouse_id']}" for r in limits), "or")
+        text = f"By {day(limits[0]['due_by'])} we can promise this much {self.order['product_id']}: {each}"
+        text += ", not counting doubtful stock." if any(r["most"] > r["sure"] for r in limits) else "."
+        if moved := [r for r in limits if r["transfer_sure"]]:
+            text += (f" For {join(r['warehouse_id'] for r in moved)}, stock from {moved[0]['origins']} "
+                     f"must leave by {day(moved[0]['send_by'])}.")
+        return text + (" These share the same spare stock, so do not add them together." if len(limits) > 1 else "")
 
     def _can_promise(self, quantity: int, limits: list[dict], by: str) -> str:
         if len(limits) == 1:
@@ -162,7 +196,12 @@ class _Writer:
         if total:
             places = join(f"{w['stock']:,} in {w['warehouse_id']}" for w in rows)
             text = f"{product} has {units(total)} in stock: {places}."
-        self._add("Confirmed", text, ("Stock records", page))
+        sources = [("Stock records", page)]
+        if doubtful := self._rows("SELECT warehouse_id, units FROM doubtful_stock WHERE product_id = ? AND units > 0", product):
+            places = join(f"{r['units']:,} in {r['warehouse_id']}" for r in doubtful)
+            text += f" Of these, {places} are doubtful, because no supplier delivery explains them."
+            sources.append(("Data checks", "/evidence"))
+        self._add("Confirmed", text, *sources)
         for jump in self._rows("SELECT ratio FROM jumps WHERE product_id = ?", product):
             rise = round((jump["ratio"] - 1) * 20) * 5
             self._add("Confirmed", f"{product} orders rose about {rise}% in the last week.", ("Order records", page))
@@ -215,9 +254,8 @@ class _Writer:
 
     def _options(self, product: str) -> None:
         page = f"/products/{product}"
-        if self.known[product]["short_units"] > 0:
-            for r in self._rows("SELECT * FROM next_steps WHERE product_id = ? AND position = 1", product):
-                self._add("Options", r["step"], ("Forecast", page), *_cited(r["sources"]))
+        for r in self._rows("SELECT * FROM next_steps WHERE product_id = ? AND position = 1", product):
+            self._add("Options", r["step"], (f"{product} next steps", page), *_cited(r["sources"]))
         rows = self._rows("SELECT * FROM options WHERE product_id = ? ORDER BY position", product)
         for r in rows:
             if r["in_time"] == "no":
