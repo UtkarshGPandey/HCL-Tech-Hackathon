@@ -1,8 +1,8 @@
 # Implementation Plan: Supply Chain Demand & Shortage Intelligence
 
-Status: **no application code written.** Main story, database and LLM use were agreed with the user on 2026-12-22. See [ARCHITECTURE.md](ARCHITECTURE.md) for the simple explanation. Planning date ("today") is **Mon 2026-09-28**, the last day in the data.
+Status: **stages 1 and 2 of 6 built.** See [HANDOFF.md](HANDOFF.md) for progress. Main story, database and LLM use were agreed with the user on 2026-12-22. See [ARCHITECTURE.md](ARCHITECTURE.md) for the simple explanation. Planning date ("today") is **Mon 2026-09-28**, the last day in the data.
 
-Sources: the challenge brief (PDF, sections 1-8) and the dataset workbook (3 sheets). Figures below come from exploratory scripts run on the supplied workbook. They are preliminary until the tested pipeline reproduces them.
+Sources: the challenge brief (PDF, sections 1-8) and the dataset workbook (3 sheets). The forecast results in section 4.1 come from the tested pipeline (stage 2). Other figures are from the first analysis and may differ by a few units.
 
 ## 1. Problem we will solve
 
@@ -78,19 +78,21 @@ Likely recommendation: verify WH-NORTH stock and the order quantity today, prepa
 ### 4.1 Demand forecast
 Forecast daily orders for 7 days for each of the 30 product/warehouse pairs, then total them. Also run 14 days for P101, because its supplier delay reaches past day 7.
 
-Preliminary backtest: the last 6 separate 7-day weeks, training only on earlier days. WAPE is total absolute error divided by total demand; lower is better.
+Backtest: the last 6 separate 7-day weeks, training only on earlier days. WAPE is total absolute error divided by total demand; lower is better.
 
 | Model | WAPE, all | WAPE, P101 |
 |---|---|---|
 | Smoothing x weekday | **11.6%** | 22.5% |
 | Poisson regression | 12.1% | **21.4%** |
-| Gradient boosting | 12.2% | 22.7% |
-| 7-day average | 13.7% | 22.6% |
+| Gradient boosting | 12.2% | 22.8% |
+| 7-day average | 13.7% | 22.8% |
 | Same day last week | 14.8% | 26.3% |
 
 - **Default: smoothing x weekday.** The ML models are close but do not beat it overall. We keep them as challengers and report this openly.
-- **Every model under-forecasts P101** (bias -3% to -10%), because the surge starts in the final week. In that week alone, P101 error was 34% to 39%. For a detected surge, use the recent 7-day level and show three cases: fades, holds, grows.
-- Ranges come from backtest errors on 7-day totals. We will report how often actuals fall inside them.
+- **Every model under-forecasts P101** (bias -3% to -10%), because the surge starts in the final week. In that week alone, P101 error was 34% to 38%.
+- **Jump rule:** a product has jumped when its last 7 days average at least 1.3 times the 28 days before. On this data it fires only for P101, from 25 Sep. The forecast then uses the last 7 days' level.
+- **P101 cases (user decision):** fades = back to normal over 7 days; holds = last week's level; grows = another 40%, repeating the rise in the brief. No week has passed since the jump, so the cases cannot be tested.
+- Ranges hold the middle 80% of past results. Checked one week against the others, they held 78% (140 of 180), but none of P101's three warehouses in the jump week.
 - Promotions: P101 is flagged as promoted on 27-28 Sep, no future calendar is supplied, and there is no overall uplift in the data. Not used as a driver; stated as a limitation.
 
 ### 4.2 Shortage risk
@@ -136,7 +138,7 @@ frontend/src/        data/ (supplied files, unmodified)        docs/
 |---|---|
 | `GET /api/health` | Health check |
 | `GET /api/risks` | Ranked risks, with filters and supply case |
-| `GET /api/forecasts/{product}/{warehouse}` | History, forecast and range |
+| `GET /api/forecasts/{product}` | History, forecast, range and cases for each warehouse |
 | `GET /api/situation/{product}` | Options and timeline for P101 and P108; promise calculator for P101 |
 | `POST /api/ask` | Cited answer |
 | `GET /api/evaluation`, `GET /api/data-issues` | Quality evidence |

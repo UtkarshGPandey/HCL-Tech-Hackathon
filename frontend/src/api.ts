@@ -1,10 +1,16 @@
+import { useCallback, useEffect, useState } from "react";
+
 export type Level = "Critical" | "High" | "Watch" | "OK";
 
 export interface WarehouseRisk {
   warehouse_id: string;
   stock: number;
   expected_orders: number;
+  expected_low: number;
+  expected_high: number;
   short_units: number;
+  short_low: number;
+  short_high: number;
   days_of_stock: number | null;
   lasts_through: string | null;
   level: Level;
@@ -33,6 +39,51 @@ export interface Risks {
   products: ProductRisk[];
 }
 
+export interface CaseResult {
+  name: string;
+  expected_orders: number;
+  short_units: number;
+  days_of_stock: number | null;
+  lasts_through: string | null;
+  level: Level;
+}
+
+export interface WarehouseForecast extends WarehouseRisk {
+  history: { date: string; orders: number | null }[];
+  forecast: { date: string; units: number; low: number; high: number }[];
+  cases: CaseResult[];
+}
+
+export interface ProductForecast {
+  product_id: string;
+  as_of: string;
+  method: string;
+  shortage_days: number;
+  forecast_days: number;
+  jump_ratio: number | null;
+  case_meanings: Record<string, string>;
+  warehouses: WarehouseForecast[];
+}
+
+export interface MethodScore {
+  name: string;
+  error: number;
+  bias: number;
+}
+
+export interface Evaluation {
+  weeks: string[];
+  methods: (MethodScore & { chosen: boolean; weeks: number[] })[];
+  range_share: number;
+  range: { inside: number; checked: number };
+  jumped: {
+    product_id: string;
+    ratio: number;
+    methods: (MethodScore & { last_week_error: number })[];
+    range: { inside: number; checked: number };
+  }[];
+}
+
 export interface DataIssue {
   code: string;
   title: string;
@@ -41,7 +92,7 @@ export interface DataIssue {
   records: { record: string; detail: string }[];
 }
 
-async function get<T>(path: string): Promise<T> {
+async function get(path: string): Promise<unknown> {
   let response: Response;
   try {
     response = await fetch(path);
@@ -59,10 +110,41 @@ async function get<T>(path: string): Promise<T> {
   return response.json();
 }
 
-export async function loadOverview(): Promise<{ risks: Risks; issues: DataIssue[] }> {
-  const [risks, data] = await Promise.all([
-    get<Risks>("/api/risks"),
-    get<{ issues: DataIssue[] }>("/api/data-issues"),
-  ]);
-  return { risks, issues: data.issues };
+export type Loaded<T> =
+  | { status: "loading" }
+  | { status: "error"; message: string; retry: () => void }
+  | { status: "ready"; data: T };
+
+/** Results only change when the data is reloaded, so each answer is kept until the page is refreshed. */
+const answers = new Map<string, unknown>();
+export const forgetAnswers = () => answers.clear();
+
+export function useData<T>(path: string): Loaded<T> {
+  const [failure, setFailure] = useState<{ path: string; message: string } | null>(null);
+  const [, redraw] = useState(0);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (answers.has(path)) return;
+    let current = true;
+    get(path).then(
+      (data) => {
+        answers.set(path, data);
+        if (current) redraw((n) => n + 1);
+      },
+      (error: Error) => current && setFailure({ path, message: error.message }),
+    );
+    return () => {
+      current = false;
+    };
+  }, [path, attempt]);
+
+  const retry = useCallback(() => {
+    setFailure(null);
+    setAttempt((n) => n + 1);
+  }, []);
+
+  if (answers.has(path)) return { status: "ready", data: answers.get(path) as T };
+  if (failure?.path === path) return { status: "error", message: failure.message, retry };
+  return { status: "loading" };
 }

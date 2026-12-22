@@ -1,5 +1,7 @@
 """A tiny workbook with known answers, so tests never need or touch the real data."""
 
+import shutil
+
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
@@ -7,7 +9,8 @@ from fastapi.testclient import TestClient
 from app import pipeline
 from app.api import app
 
-DAYS = pd.date_range("2026-09-19", periods=10).strftime("%Y-%m-%d")
+# 13 full weeks, so every weekday appears equally often
+DAYS = pd.date_range(end="2026-09-28", periods=91).strftime("%Y-%m-%d")
 
 
 def make_sheets() -> dict[str, pd.DataFrame]:
@@ -48,14 +51,26 @@ def sheets():
 
 
 @pytest.fixture
+def row(sheets):
+    """Find a stock record by product, warehouse and date."""
+    demand = sheets["Demand_Inventory"]
+
+    def _row(product, warehouse, date):
+        match = (demand.Product_ID == product) & (demand.Warehouse_ID == warehouse) & (demand.Date == date)
+        return demand.index[match][0]
+    return _row
+
+
+def write_book(sheets, path):
+    with pd.ExcelWriter(path) as writer:
+        for sheet, frame in sheets.items():
+            frame.to_excel(writer, sheet_name=sheet, index=False)
+    return path
+
+
+@pytest.fixture
 def save(tmp_path):
-    def _save(sheets, name="book.xlsx"):
-        path = tmp_path / name
-        with pd.ExcelWriter(path) as writer:
-            for sheet, frame in sheets.items():
-                frame.to_excel(writer, sheet_name=sheet, index=False)
-        return path
-    return _save
+    return lambda sheets, name="book.xlsx": write_book(sheets, tmp_path / name)
 
 
 @pytest.fixture
@@ -63,8 +78,16 @@ def database(tmp_path):
     return tmp_path / "test.db"
 
 
+@pytest.fixture(scope="session")
+def finished_database(tmp_path_factory):
+    """Results for the standard workbook. Calculated once; each test gets its own copy."""
+    folder = tmp_path_factory.mktemp("standard")
+    pipeline.run(write_book(make_sheets(), folder / "book.xlsx"), folder / "standard.db")
+    return folder / "standard.db"
+
+
 @pytest.fixture
-def client(sheets, save, database, monkeypatch):
-    pipeline.run(save(sheets), database)
+def client(finished_database, database, monkeypatch):
+    shutil.copyfile(finished_database, database)
     monkeypatch.setenv("DATABASE_PATH", str(database))
     return TestClient(app)

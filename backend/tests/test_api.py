@@ -2,6 +2,11 @@ import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from app import pipeline
+from app.api import WebApp
 
 
 def test_risks_are_ranked_and_match_hand_calculation(client):
@@ -64,3 +69,59 @@ def test_requests_at_the_same_time(client):
     paths = ["/api/risks", "/api/data-issues"] * 20
     with client, ThreadPoolExecutor(8) as pool:
         assert {r.status_code for r in pool.map(client.get, paths)} == {200}
+
+
+def test_forecast_for_a_steady_product(client):
+    body = client.get("/api/forecasts/P108").json()
+    assert (body["jump_ratio"], body["case_meanings"]) == (None, {})
+    north, west = body["warehouses"]
+    assert (len(west["history"]), len(west["forecast"])) == (42, 14)
+    assert west["history"][-1]["date"] == "2026-09-28" and west["forecast"][0]["date"] == "2026-09-29"
+    # past weeks were predicted perfectly, so the range has no width
+    assert [north[k] for k in ("expected_low", "expected_orders", "expected_high")] == pytest.approx([70, 70, 70])
+    assert west["cases"] == []
+
+
+def test_forecast_after_a_jump_uses_the_cases_as_its_range(sheets, save, tmp_path, monkeypatch, client):
+    demand = sheets["Demand_Inventory"]
+    demand.loc[(demand.Product_ID == "P101") & (demand.Date > "2026-09-21"), "Customer_Orders"] = 17
+    pipeline.run(save(sheets, "jump.xlsx"), tmp_path / "jump.db")
+    monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "jump.db"))
+    body = client.get("/api/forecasts/P101").json()
+    assert body["jump_ratio"] == pytest.approx(1.7)
+    west = body["warehouses"][0]  # 95 in stock
+    assert [c["name"] for c in west["cases"]] == ["Fades", "Holds", "Grows"]
+    assert [west[k] for k in ("expected_low", "expected_orders", "expected_high")] == [
+        c["expected_orders"] for c in west["cases"]]
+    assert west["forecast"][0]["low"] < west["forecast"][0]["units"] < west["forecast"][0]["high"]
+    assert west["short_low"] == 0 < west["short_units"] < west["short_high"]
+    jumped = client.get("/api/evaluation").json()["jumped"]
+    assert (jumped[0]["product_id"], jumped[0]["range"]) == ("P101", {"inside": 0, "checked": 2})
+
+
+def test_evaluation_lists_every_method_best_first(client):
+    body = client.get("/api/evaluation").json()
+    assert len(body["weeks"]) == 6 and len(body["methods"]) == 5
+    assert [m["error"] for m in body["methods"]] == sorted(m["error"] for m in body["methods"])
+    assert [m["chosen"] for m in body["methods"]].count(True) == 1
+    assert body["range"] == {"inside": 24, "checked": 24}
+
+
+@pytest.mark.parametrize("path, status", [("P999", 404), ("banana", 422)])
+def test_unknown_forecasts(client, path, status):
+    assert client.get(f"/api/forecasts/{path}").status_code == status
+
+
+def test_database_from_an_older_version_is_not_ready(client, database):
+    with sqlite3.connect(database) as conn:
+        conn.execute("DROP TABLE range_checks")
+    assert client.get("/api/risks").status_code == 503
+
+
+def test_web_app_answers_page_addresses_only(tmp_path):
+    (tmp_path / "index.html").write_text("the app")
+    web = FastAPI()
+    web.mount("/", WebApp(directory=tmp_path, html=True))
+    pages = TestClient(web)
+    assert pages.get("/products/P108").text == "the app"
+    assert [pages.get(p).status_code for p in ("/api/nope", "/missing.js")] == [404, 404]

@@ -2,7 +2,7 @@
 
 How our Supply Chain Intelligence system works, from the Excel file to the planner's screen.
 
-Numbers here come from our first look at the data. The finished app may differ by a few units.
+Forecast and shortage numbers here match the app as of stage 2.
 
 ## 1. The idea in one minute
 
@@ -14,7 +14,7 @@ Our app answers three questions:
 2. Which products will run out, and where?
 3. What can the planner do about it?
 
-The brief talks about product P101. When we checked the data, we found a bigger problem: **P108 has no stock in any warehouse** and could fall about 865 units short next week. P101 has enough stock overall, but most of it is in one warehouse, and a priority customer is waiting for an order.
+The brief talks about product P101. When we checked the data, we found a bigger problem: **P108 has no stock in any warehouse** and could fall about 867 units short next week. P101 has enough stock overall, but most of it is in one warehouse, and a priority customer is waiting for an order.
 
 So we show both: P108 as the biggest shortage, and P101 as the urgent customer promise.
 
@@ -63,7 +63,17 @@ To test it, we hid a week of real data, predicted it, and compared. We did this 
 
 The machine learning models were not better, so we use the simpler method and show the comparison.
 
-Its weak spot is P101, where the average error is about 23%. In the last week, when orders jumped, it was about 39%. No method we tried saw the jump coming. For P101 we show three cases: the jump fades, holds, or grows.
+Its weak spot is P101, where the average error is about 23%. In the last week, when orders jumped, it was about 38%. No method we tried saw the jump coming. So for P101 we show three cases:
+
+| Case | What happens to orders | WH-WEST stock lasts through |
+|---|---|---|
+| Fades | Back to normal over 7 days | More than 14 days |
+| Holds | Stay at last week's level | 7 Oct |
+| Grows | Rise another 40%, like the rise in the brief | 4 Oct, the deadline we assume |
+
+These cases do not include the priority order, because the brief does not give its size.
+
+For other products we show a likely range. It is built to hold 80% of past results, and it held 78%.
 
 ### Step 3: Find shortages
 
@@ -72,8 +82,8 @@ Its weak spot is P101, where the average error is about 23%. In the last week, w
 | | P108, WH-WEST | P101, WH-WEST |
 |---|---|---|
 | Stock today | 0 | 394 |
-| Expected orders per day | about 46 | about 42 |
-| Result | About 323 short in 7 days | Runs out in about 9 days |
+| Expected orders per day | about 45 | about 42 |
+| Result | About 315 short in 7 days | Runs out in about 9 days |
 
 Each product and warehouse then gets a level:
 
@@ -105,7 +115,7 @@ The app takes the numbers from steps 2 to 4, finds the matching documents, and b
 | Part | Example |
 |---|---|
 | Confirmed | P108 has 0 units in all three warehouses (stock records, 28 Sep) |
-| Estimate | P108 will be about 865 units short in 7 days if nothing arrives |
+| Estimate | P108 will be about 867 units short in 7 days if nothing arrives |
 | Supplier says | S201 may be 8 to 12 days late on P101. Not final (DOC-004) |
 | Missing | No supplier message about P108. No quantity given for the P101 order |
 | Options | Taken from step 4, with sources |

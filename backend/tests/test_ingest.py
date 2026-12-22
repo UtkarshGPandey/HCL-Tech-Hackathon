@@ -4,7 +4,6 @@ import pytest
 
 from app import pipeline
 from app.checks import find_issues
-from app.forecast import forecast_daily
 from app.ingest import IngestError, read_workbook
 
 
@@ -12,8 +11,8 @@ def codes(data):
     return [code for code, _, _ in find_issues(data)]
 
 
-def test_missing_orders_stay_missing(sheets, save, database):
-    sheets["Demand_Inventory"].loc[9, "Customer_Orders"] = None
+def test_missing_orders_stay_missing(sheets, row, save, database):
+    sheets["Demand_Inventory"].loc[row("P101", "WH-WEST", "2026-09-20"), "Customer_Orders"] = None
     path = save(sheets)
     pipeline.run(path, database)
     with sqlite3.connect(database) as conn:
@@ -22,36 +21,29 @@ def test_missing_orders_stay_missing(sheets, save, database):
     assert "missing_orders" in codes(read_workbook(path))
 
 
-def test_gap_does_not_lower_the_forecast(sheets, save):
+def test_missing_receipt_shows_implied_amount(sheets, row, save):
     demand = sheets["Demand_Inventory"]
-    demand.loc[demand.Date == "2026-09-27", "Customer_Orders"] = None
-    forecast = forecast_daily(read_workbook(save(sheets)).demand, 14)
-    assert len(forecast) == 4 * 14
-    assert (forecast.Units == 10).all()
-    assert str(forecast.Date.min().date()) == "2026-09-29"
-
-
-def test_missing_receipt_shows_implied_amount(sheets, save):
-    demand = sheets["Demand_Inventory"]
-    demand.loc[0, "Units_Received"] = None
-    demand.loc[0, "Opening_Stock"] -= 40
+    today = row("P101", "WH-NORTH", "2026-09-28")
+    demand.loc[today, "Units_Received"] = None
+    demand.loc[today, "Opening_Stock"] -= 40
     issues = find_issues(read_workbook(save(sheets)))
     assert ("missing_receipts", "P101 WH-NORTH, 28 Sep", "Stock change implies 40 units") in issues
 
 
-def test_finds_each_kind_of_problem(sheets, save):
+def test_finds_each_kind_of_problem(sheets, row, save):
     demand = sheets["Demand_Inventory"]
-    demand.loc[25, "Units_Sold"] = 4       # sold less than ordered, and stock no longer adds up
-    demand.loc[10:15, "Units_Received"] = 7  # six days in a row
+    demand.loc[row("P108", "WH-NORTH", "2026-09-10"), "Units_Sold"] = 4       # sold less than ordered, and stock no longer adds up
+    run = (demand.Product_ID == "P101") & demand.Date.between("2026-09-01", "2026-09-06")
+    demand.loc[run, "Units_Received"] = 7  # six days in a row
     found = set(codes(read_workbook(save(sheets))))
     assert {"stockout_sales", "stock_arithmetic", "receipt_run", "stock_not_reconciled",
             "po_overdue", "po_unconfirmed", "document_superseded"} <= found
 
 
-def test_delivery_today_without_receipt_is_flagged(sheets, save):
+def test_delivery_today_without_receipt_is_flagged(sheets, row, save):
     issues = find_issues(read_workbook(save(sheets)))
     assert ("delivery_not_in_stock", "PO3 P101 WH-WEST", "30 units from S201") in issues
-    sheets["Demand_Inventory"].loc[10, "Units_Received"] = None  # P101 WH-WEST, 28 Sep
+    sheets["Demand_Inventory"].loc[row("P101", "WH-WEST", "2026-09-28"), "Units_Received"] = None
     assert "delivery_not_in_stock" in codes(read_workbook(save(sheets)))
 
 

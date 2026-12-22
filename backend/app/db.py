@@ -1,10 +1,13 @@
 """SQLite schema and connections."""
 
+import re
 import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 SCHEMA = """
-CREATE TABLE IF NOT EXISTS demand_inventory (
+CREATE TABLE demand_inventory (
     date TEXT NOT NULL,
     product_id TEXT NOT NULL,
     warehouse_id TEXT NOT NULL,
@@ -18,7 +21,7 @@ CREATE TABLE IF NOT EXISTS demand_inventory (
     notes TEXT,
     PRIMARY KEY (date, product_id, warehouse_id)
 );
-CREATE TABLE IF NOT EXISTS purchase_orders (
+CREATE TABLE purchase_orders (
     po_id TEXT PRIMARY KEY,
     supplier_id TEXT NOT NULL,
     product_id TEXT NOT NULL,
@@ -32,7 +35,7 @@ CREATE TABLE IF NOT EXISTS purchase_orders (
     delivery_status TEXT NOT NULL,
     supplier_notice_ref TEXT
 );
-CREATE TABLE IF NOT EXISTS documents (
+CREATE TABLE documents (
     document_id TEXT PRIMARY KEY,
     document_type TEXT NOT NULL,
     title TEXT NOT NULL,
@@ -41,32 +44,77 @@ CREATE TABLE IF NOT EXISTS documents (
     status TEXT NOT NULL,
     document_text TEXT NOT NULL
 );
-CREATE TABLE IF NOT EXISTS data_issues (
+CREATE TABLE data_issues (
     id INTEGER PRIMARY KEY,
     code TEXT NOT NULL,
     record TEXT NOT NULL,
     detail TEXT NOT NULL
 );
-CREATE TABLE IF NOT EXISTS analysis_run (
+CREATE TABLE analysis_run (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     as_of TEXT NOT NULL,
     method TEXT NOT NULL,
     dataset_sha256 TEXT NOT NULL,
     created_at TEXT NOT NULL
 );
-CREATE TABLE IF NOT EXISTS forecasts (
+CREATE TABLE forecasts (
     product_id TEXT NOT NULL,
     warehouse_id TEXT NOT NULL,
     date TEXT NOT NULL,
     units REAL NOT NULL,
+    low REAL NOT NULL,
+    high REAL NOT NULL,
     PRIMARY KEY (product_id, warehouse_id, date)
 );
-CREATE TABLE IF NOT EXISTS risk_results (
+CREATE TABLE jumps (
+    product_id TEXT PRIMARY KEY,
+    ratio REAL NOT NULL                  -- last 7 days divided by the 28 days before
+);
+CREATE TABLE forecast_cases (
+    product_id TEXT NOT NULL,
+    warehouse_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    date TEXT NOT NULL,
+    units REAL NOT NULL,
+    PRIMARY KEY (product_id, warehouse_id, name, date)
+);
+CREATE TABLE case_results (
+    product_id TEXT NOT NULL,
+    warehouse_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    expected_orders REAL NOT NULL,
+    short_units REAL NOT NULL,
+    days_of_stock REAL,
+    lasts_through TEXT,
+    level TEXT NOT NULL,
+    PRIMARY KEY (product_id, warehouse_id, name)
+);
+CREATE TABLE backtest_errors (
+    method TEXT NOT NULL,
+    week TEXT NOT NULL,                  -- first day of the week that was predicted
+    product_id TEXT NOT NULL,
+    abs_error REAL NOT NULL,
+    error REAL NOT NULL,                 -- positive means the forecast was too high
+    actual REAL NOT NULL,
+    PRIMARY KEY (method, week, product_id)
+);
+CREATE TABLE range_checks (
+    week TEXT NOT NULL,
+    product_id TEXT NOT NULL,
+    inside INTEGER NOT NULL,
+    checked INTEGER NOT NULL,
+    PRIMARY KEY (week, product_id)
+);
+CREATE TABLE risk_results (
     product_id TEXT NOT NULL,
     warehouse_id TEXT NOT NULL,
     stock INTEGER NOT NULL,
     expected_orders REAL NOT NULL,
+    expected_low REAL NOT NULL,
+    expected_high REAL NOT NULL,
     short_units REAL NOT NULL,
+    short_low REAL NOT NULL,
+    short_high REAL NOT NULL,
     short_value_inr REAL NOT NULL,
     days_of_stock REAL,                  -- NULL means longer than the forecast
     lasts_through TEXT,                  -- last day fully covered; NULL if none or beyond the forecast
@@ -75,19 +123,28 @@ CREATE TABLE IF NOT EXISTS risk_results (
 );
 """
 
-TABLES = [
-    "demand_inventory", "purchase_orders", "documents", "data_issues",
-    "analysis_run", "forecasts", "risk_results",
-]
+TABLES = re.findall(r"CREATE TABLE (\w+)", SCHEMA)
 
 
-def connect(path: Path) -> sqlite3.Connection:
-    """Open for writing and create any missing tables."""
+@contextmanager
+def rebuild(path: Path) -> Iterator[sqlite3.Connection]:
+    """Replace every table in one step. If anything fails inside the block, the old data stays."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(path)
-    conn.row_factory = sqlite3.Row
-    conn.executescript(SCHEMA)
-    return conn
+    conn = sqlite3.connect(path, isolation_level=None)
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            for table in TABLES:
+                conn.execute(f"DROP TABLE IF EXISTS {table}")
+            for statement in re.findall(r"CREATE TABLE .*?\n\);", SCHEMA, re.DOTALL):
+                conn.execute(statement)
+            yield conn
+            conn.execute("COMMIT")
+        except BaseException:
+            conn.execute("ROLLBACK")
+            raise
+    finally:
+        conn.close()
 
 
 def connect_readonly(path: Path) -> sqlite3.Connection:

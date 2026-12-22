@@ -15,14 +15,14 @@ P108 is out of stock in all three warehouses.
 P101 can cover the week, but a priority order is due by 4 Oct.
 
                 28 Sep            4 Oct                   12 Oct
-P108  WH-WEST   ------------------------------------------   323 short in 7 days
-      WH-SOUTH  ------------------------------------------   281 short in 7 days
-      WH-NORTH  ------------------------------------------   262 short in 7 days
-P109  WH-WEST   ------------------------------------------   328 short in 7 days
+P108  WH-WEST   ------------------------------------------   315 short in 7 days
+      WH-SOUTH  ------------------------------------------   280 short in 7 days
+      WH-NORTH  ------------------------------------------   272 short in 7 days
+P109  WH-WEST   ------------------------------------------   330 short in 7 days
       WH-SOUTH  ------------------------------------------   298 short in 7 days
-      WH-NORTH  ====--------------------------------------   206 short in 7 days
+      WH-NORTH  ====--------------------------------------   210 short in 7 days
 P101  WH-WEST   ==================|=========--------------   lasts to 7 Oct
-      WH-SOUTH  ==================|===================----   lasts to 10 Oct
+      WH-SOUTH  ==================|=================------   lasts to 9 Oct
       WH-NORTH  ==================|=======================   spare stock
 
 =  stock covers demand     -  no stock     |  P101 order due

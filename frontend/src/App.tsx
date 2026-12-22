@@ -1,62 +1,63 @@
-import { useCallback, useEffect, useState } from "react";
-import { loadOverview, type DataIssue, type Risks } from "./api";
-import { DataProblems } from "./DataProblems";
+import { useEffect } from "react";
+import { useData, type Risks } from "./api";
+import { EvidencePage } from "./EvidencePage";
 import { day } from "./format";
+import { ProductPage } from "./ProductPage";
 import { RiskOverview } from "./RiskOverview";
-
-type State =
-  | { status: "loading" }
-  | { status: "error"; message: string }
-  | { status: "ready"; risks: Risks; issues: DataIssue[] };
+import { Link, usePath } from "./router";
+import { Loading, Problem } from "./ui";
 
 export function App() {
-  const [state, setState] = useState<State>({ status: "loading" });
+  const path = usePath();
+  const risks = useData<Risks>("/api/risks");
+  const product = path.match(/^\/products\/([^/]+)$/)?.[1];
 
-  const load = useCallback(() => {
-    setState({ status: "loading" });
-    loadOverview().then(
-      (result) => setState({ status: "ready", ...result }),
-      (error: Error) => setState({ status: "error", message: error.message }),
-    );
-  }, []);
-
-  useEffect(load, [load]);
+  useEffect(() => {
+    const page = product ?? (path === "/evidence" ? "Evidence" : null);
+    document.title = page ? `${page} | Supply risk` : "Supply risk";
+  }, [path, product]);
 
   return (
     <>
       <header className="border-b border-line bg-paper">
-        <div className="mx-auto flex h-12 max-w-6xl items-center justify-between px-6">
-          <span className="text-lg font-semibold">Supply risk</span>
-          {state.status === "ready" && (
-            <span className="text-slate">Stock as of {day(state.risks.as_of, "long")}</span>
+        <div className="mx-auto flex min-h-12 max-w-6xl flex-wrap items-center gap-x-8 px-6">
+          <span className="py-2 text-lg font-semibold">Supply risk</span>
+          <nav className="flex gap-6 self-stretch">
+            <NavLink href="/" current={path === "/"}>Risk overview</NavLink>
+            <NavLink href="/evidence" current={path === "/evidence"}>Evidence</NavLink>
+          </nav>
+          {risks.status === "ready" && (
+            <span className="ml-auto py-2 text-slate">Stock as of {day(risks.data.as_of, "long")}</span>
           )}
         </div>
       </header>
-
-      <main className="mx-auto min-h-screen max-w-6xl px-6 py-6">
-        {state.status === "loading" && <p role="status">Loading stock and orders</p>}
-
-        {state.status === "error" && (
-          <div role="alert">
-            <h1 className="text-2xl font-medium">Results could not be loaded</h1>
-            <p className="mt-2 max-w-prose text-slate">{state.message}</p>
-            <button
-              type="button"
-              onClick={load}
-              className="mt-4 cursor-pointer rounded bg-petrol px-4 py-2 font-medium text-paper"
-            >
-              Try again
-            </button>
-          </div>
-        )}
-
-        {state.status === "ready" && (
-          <>
-            <RiskOverview risks={state.risks} />
-            <DataProblems issues={state.issues} />
-          </>
-        )}
-      </main>
+      <main className="mx-auto min-h-screen max-w-6xl px-6 py-6">{page()}</main>
     </>
+  );
+
+  function page() {
+    if (risks.status === "loading") return <Loading />;
+    if (risks.status === "error") return <Problem message={risks.message} retry={risks.retry} />;
+    if (path === "/") return <RiskOverview risks={risks.data} />;
+    if (path === "/evidence") return <EvidencePage />;
+    if (product) return <ProductPage key={product} productId={product} risks={risks.data} />;
+    return (
+      <>
+        <h1 className="text-2xl font-medium">There is no page at this address</h1>
+        <p className="mt-2"><Link href="/" className="text-petrol underline">Go to the risk overview</Link></p>
+      </>
+    );
+  }
+}
+
+function NavLink({ href, current, children }: { href: string; current: boolean; children: string }) {
+  return (
+    <Link
+      href={href}
+      aria-current={current ? "page" : undefined}
+      className={`flex items-center border-b-3 pt-[3px] ${current ? "border-petrol font-medium" : "border-transparent text-slate hover:text-ink"}`}
+    >
+      {children}
+    </Link>
   );
 }

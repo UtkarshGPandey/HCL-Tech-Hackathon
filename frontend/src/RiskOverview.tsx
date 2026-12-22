@@ -1,6 +1,8 @@
 import { useState } from "react";
-import type { Level, PriorityOrder, ProductRisk, Risks, WarehouseRisk } from "./api";
-import { addDays, day, units } from "./format";
+import type { Level, PriorityOrder, ProductRisk, Risks } from "./api";
+import { addDays, day, describeEnd, lowerFirst, units } from "./format";
+import { Link } from "./router";
+import { CertaintyRow, Headline, Num, Th } from "./ui";
 
 const LEVEL_STYLE: Record<Level, string> = {
   Critical: "font-semibold text-red",
@@ -35,10 +37,9 @@ export function RiskOverview({ risks }: { risks: Risks }) {
 
   return (
     <section>
-      <h1 className="text-[1.75rem] leading-9 font-medium">{describeTop(top, risks.shortage_days)}</h1>
-      {priority && order && (
-        <p className="text-[1.75rem] leading-9 font-medium">{describePriority(priority, order, risks)}</p>
-      )}
+      <Headline second={priority && order && describePriority(priority, order, risks)}>
+        {describeTop(top, risks.shortage_days)}
+      </Headline>
 
       <div className="mt-5 flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
         <p className="text-slate">
@@ -64,25 +65,15 @@ export function RiskOverview({ risks }: { risks: Risks }) {
             <col className="w-[11%]" />
           </colgroup>
           <thead className="text-slate">
-            <tr>
-              <td colSpan={2} />
-              <th scope="colgroup" className="px-3 pt-3 text-right font-normal">
-                Stock record
-                <div className="rule-sure mt-1" />
-              </th>
-              <th scope="colgroup" colSpan={4} className="py-0 pt-3 pl-3 text-left font-normal">
-                Estimate
-                <div className="rule-estimate mt-1" />
-              </th>
-            </tr>
+            <CertaintyRow labels={2} estimates={4} />
             <tr className="text-left">
-              <Head>Product</Head>
-              <Head>Warehouse</Head>
-              <Head right>Stock today</Head>
-              <Head right>Expected orders</Head>
-              <Head right>Short by</Head>
-              <Head right>Lasts through</Head>
-              <Head>Level</Head>
+              <Th>Product</Th>
+              <Th>Warehouse</Th>
+              <Th right>Stock today</Th>
+              <Th right>Expected orders</Th>
+              <Th right>Short by</Th>
+              <Th right>Lasts through</Th>
+              <th scope="col" className="px-3 py-2 font-medium">Level</th>
             </tr>
           </thead>
           {shown.map((product) => (
@@ -119,7 +110,12 @@ function ProductRows({
         <tr key={row.warehouse_id} className={index ? "border-t border-line" : ""}>
           {index === 0 && (
             <th scope="rowgroup" rowSpan={product.warehouses.length} className="py-1 pr-3 text-left align-top">
-              <span className="text-2xl font-semibold">{product.product_id}</span>
+              <Link
+                href={`/products/${product.product_id}`}
+                className="text-2xl font-semibold text-petrol underline decoration-1 underline-offset-4"
+              >
+                {product.product_id}
+              </Link>
               <span className="block font-normal">
                 {product.short_units > 0 ? `${units(product.short_units)} short` : "No shortage this week"}
               </span>
@@ -129,27 +125,15 @@ function ProductRows({
             </th>
           )}
           <td className="py-1 pr-3">{row.warehouse_id}</td>
-          <Number>{units(row.stock)}</Number>
-          <Number>{units(row.expected_orders)}</Number>
-          <Number strong={row.short_units > 0}>{row.short_units > 0 ? units(row.short_units) : "None"}</Number>
-          <Number>{describeEnd(row, forecastDays)}</Number>
+          <Num>{units(row.stock)}</Num>
+          <Num>{units(row.expected_orders)}</Num>
+          <Num strong={row.short_units > 0}>{row.short_units > 0 ? units(row.short_units) : "None"}</Num>
+          <Num>{describeEnd(row, forecastDays)}</Num>
           <td className={`px-3 py-1 ${LEVEL_STYLE[row.level]}`}>{row.level}</td>
         </tr>
       ))}
     </tbody>
   );
-}
-
-function Head({ children, right }: { children: string; right?: boolean }) {
-  return (
-    <th scope="col" className={`py-2 font-medium ${right ? "px-3 text-right" : "pr-3 last:pl-3"}`}>
-      {children}
-    </th>
-  );
-}
-
-function Number({ children, strong }: { children: string; strong?: boolean }) {
-  return <td className={`px-3 py-1 text-right ${strong ? "font-semibold" : ""}`}>{children}</td>;
 }
 
 function Choice({ label, checked, onChange }: { label: string; checked: boolean; onChange: () => void }) {
@@ -177,11 +161,3 @@ function describePriority(product: ProductRisk, order: PriorityOrder, risks: Ris
     ? `${product.product_id} could be about ${units(product.short_units)} units short, and ${due}.`
     : `${product.product_id} can cover the next ${risks.shortage_days} days, but ${due}.`;
 }
-
-function describeEnd(row: WarehouseRisk, forecastDays: number): string {
-  if (row.stock === 0) return "Out now";
-  if (row.days_of_stock === null) return `Over ${forecastDays} days`;
-  return row.lasts_through ? day(row.lasts_through) : "Under 1 day";
-}
-
-const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
