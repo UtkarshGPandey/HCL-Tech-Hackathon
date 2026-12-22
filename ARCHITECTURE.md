@@ -116,12 +116,19 @@ This works without generative AI, so the same question always gets the same answ
 
 ## 4. What the planner sees
 
-| Screen | Purpose |
+The main picture is a **stock runway**: a 14-day timeline with one bar for each product and warehouse. The bar ends on the day the stock runs out.
+
+We walk through the screens in this order:
+
+| Screen | Question it answers |
 |---|---|
-| Risk overview | Ranked list of what will run out, and where |
-| Product situation | P101 and P108 in detail, with options |
-| Ask | Question in, answer with sources out |
-| Evidence | How accurate the forecast is, and what is wrong with the data |
+| Risk overview | What will run out, and where? |
+| P108 | How bad is it, and what can we do? |
+| P101 | Can we keep the customer promise? |
+| Ask | What do the numbers and documents say together? |
+| Evidence | Why should we trust this? |
+
+On every screen, solid means we are sure and hatched means we are not. Layout, colours and demo steps are in [DESIGN.md](DESIGN.md).
 
 ## 5. Tools
 

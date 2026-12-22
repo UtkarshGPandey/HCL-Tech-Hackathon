@@ -143,6 +143,16 @@ frontend/src/        data/ (supplied files, unmodified)        docs/
 
 **Screens:** (1) Risk overview, (2) Product situation (P101 and P108), (3) Ask, (4) Evidence: model results and data issues.
 
+### UI and demo flow
+
+Full design: [DESIGN.md](DESIGN.md). In short:
+
+- **Main visual:** a 14-day stock runway showing what runs out before help arrives.
+- **Demo path:** overview -> P108 -> P101 -> Ask -> Evidence. Each screen answers one question and leads to the next.
+- **Look:** neutral background, one main colour, red and amber only for risk, Barlow font. Solid means we are sure, hatched means estimated or not confirmed.
+- **Smooth in a live demo:** results calculated beforehand, no layout jumps, selected product kept across screens, fonts stored in the app.
+- **Avoid a generic look:** no card grids, gradients, emojis or decorative motion. Follow the `frontend-design` skill while building, then review screenshots.
+
 **No login in the core build.** The brief has no user roles and the app takes no business actions. This departs from the procedure's auth default. If we add decision recording, backend-enforced planner and approver roles come with it.
 
 ## 6. Build order
@@ -152,12 +162,12 @@ Build in stages, not all at once: **stage 1** = tasks 1-2, **stage 2** = task 3,
 | # | Task | Needs | Size | Done when |
 |---|---|---|---|---|
 | 1 | Project setup, database, import, data checks | - | M | Row counts are 2,700 / 540 / 20; known issues are listed; re-import adds no duplicates |
-| 2 | **First full flow:** simple forecast -> risk -> API -> risk table | 1 | M | Browser shows the ranked list from the database |
+| 2 | **First full flow:** simple forecast -> risk -> API -> risk table | 1 | M | Browser shows the ranked list from the database, using the DESIGN.md colours, font and page layout |
 | 3 | Backtest, chosen model, ranges, surge cases | 2 | M | Results reproduce with one command; no future data in training |
-| 4 | Day-by-day risk with three supply cases | 2 | M | Hand-calculated examples pass |
+| 4 | Day-by-day risk with three supply cases, shown on the stock runway | 2 | M | Hand-calculated examples pass; runway dates match the API |
 | 5 | P101 and P108 options, promise calculator | 4 | M | Dates and quantities match section 3 |
 | 6 | Document search and cited answers | 4, 5 | M | Business question answered; superseded documents not used as evidence |
-| 7 | Finish four screens and all UI states | 3-6 | M | Loading, empty, error and success states work |
+| 7 | Finish four screens, demo flow and all UI states | 3-6 | M | Loading, empty, error and success states work; the DESIGN.md demo path runs without dead ends; screenshots, design and accessibility reviewed |
 | 8 | Full tests, clean start, demo reset | 7 | S | One command each; run from a fresh start |
 | 9 | README, HLD, API notes, demo script | 8 | S | All four brief deliverables covered |
 
@@ -165,7 +175,7 @@ Build in stages, not all at once: **stage 1** = tasks 1-2, **stage 2** = task 3,
 
 | By | Must be working | If late |
 |---|---|---|
-| 1:15 | Tasks 1-2 | Use a plain table; leave styling for task 7 |
+| 1:15 | Tasks 1-2 | Keep the table; finish styling in task 7 |
 | 2:45 | Tasks 3-4 | Keep the default model; drop the ML challengers from the UI |
 | 4:00 | Tasks 5-6 | Support only the main business question |
 | 5:00 | Tasks 7-8, then **feature freeze** | Merge Evidence into the overview |

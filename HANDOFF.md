@@ -8,6 +8,7 @@ Phase 1 (Discovery & Plan). Plan and architecture written. Waiting for the user'
 - Profiled data quality and ran a preliminary forecast backtest using temporary scripts outside the repo.
 - Wrote `IMPLEMENTATION_PLAN.md` on branch `feat/supply-intelligence` (from `d7db561`).
 - Wrote `ARCHITECTURE.md`, the beginner-friendly explanation for the ideation round. It also serves as the HLD.
+- Wrote `DESIGN.md`: stock runway, demo flow, colours, font and UI rules. Contrast and equal-width digits were checked.
 
 ## Remaining
 - [ ] User gives the go-ahead to code
@@ -24,7 +25,7 @@ After the go-ahead: copy the two supplied files unmodified into `data/` (keep th
 - Ledger closing stock is the stock position, because POs and ledger receipts do not reconcile.
 - Smoothing x weekday is the default forecast; ML models did not beat it overall.
 - No login in the core build; LLM rewording is optional, added last and off by default (user decision).
-- Skills: the eight project skills are present; `feature-planner` was used. The optional UI and architecture skills in the procedure have not been installed.
+- Skills: the eight original project skills, plus `frontend-design` from `anthropics/skills` (commit `c82f95b`, Apache 2.0). Follow it and `DESIGN.md` for all UI work. Other optional skills in the procedure are not installed.
 
 ## Run & Test Commands
 None yet.
