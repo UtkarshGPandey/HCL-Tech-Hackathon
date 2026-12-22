@@ -1,6 +1,6 @@
 # Implementation Plan: Supply Chain Demand & Shortage Intelligence
 
-Status: **draft for approval, no application code written.** Planning date ("today") is **Mon 2026-09-28**, the last day in the data.
+Status: **no application code written.** Main story, database and LLM use were agreed with the user on 2026-12-22. See [ARCHITECTURE.md](ARCHITECTURE.md) for the simple explanation. Planning date ("today") is **Mon 2026-09-28**, the last day in the data.
 
 Sources: the challenge brief (PDF, sections 1-8) and the dataset workbook (3 sheets). Figures below come from exploratory scripts run on the supplied workbook. They are preliminary until the tested pipeline reproduces them.
 
@@ -8,7 +8,7 @@ Sources: the challenge brief (PDF, sections 1-8) and the dataset workbook (3 she
 
 > For each product and warehouse, will stock cover the next 7 days, how sure are we, and what can the planner do before the P101 customer deadline?
 
-A planner gets a ranked shortage list, a P101 situation page, and a cited answer to the brief's business question. The system advises only. It never orders, transfers or promises anything (DOC-017).
+A planner gets a ranked shortage list, a situation page for P101 and P108, and a cited answer to the brief's business question. The system advises only. It never orders, transfers or promises anything (DOC-017).
 
 ### Central finding
 
@@ -51,7 +51,9 @@ P109 (833), P107 (730) and P110 (710) are close behind. P109 falls to about 458 
 | Alternative costs 25% more | S206 at INR 537.50 vs 430.00 | Confirmed |
 | Order due within 7 days | DOC-012 gives **no quantity, warehouse or exact date** | Report how much can be promised; ask for the missing facts |
 
-## 3. P101 options before the deadline
+## 3. Options for the planner
+
+### P101, before the customer deadline
 
 DOC-012 is dated 27 Sep, so we read the deadline as no later than **Sun 4 Oct** (assumption).
 
@@ -64,23 +66,30 @@ DOC-012 is dated 27 Sep, so we read the deadline as no later than **Sun 4 Oct** 
 
 Likely recommendation: verify WH-NORTH stock and the order quantity today, prepare a transfer, and hold S206 as a contingency. DOC-013's two-day transfer is superseded and must never be used.
 
+### P108, the largest shortage
+
+- **Transfer:** not possible. All three warehouses are at zero.
+- **Chase existing orders:** only two are outstanding, both from S204 and Unconfirmed: PO10408 (110 units, WH-WEST, promised 10 Aug) and PO10028 (86 units, WH-NORTH, promised 8 Sep). Even if both arrive, most of the gap remains.
+- **New order:** any supplier needs a confirmed quantity and date first. No supplier communication about P108 was supplied.
+- **Escalate now** with product, location, quantity and caveats, in the format DOC-009 sets out.
+
 ## 4. Method
 
 ### 4.1 Demand forecast
 Forecast daily orders for 7 days for each of the 30 product/warehouse pairs, then total them. Also run 14 days for P101, because its supplier delay reaches past day 7.
 
-Preliminary backtest: 9 rolling 7-day windows, all products. WAPE is total absolute error divided by total demand; lower is better.
+Preliminary backtest: the last 6 separate 7-day weeks, training only on earlier days. WAPE is total absolute error divided by total demand; lower is better.
 
 | Model | WAPE, all | WAPE, P101 |
 |---|---|---|
-| Smoothing x weekday | **11.7%** | 24.2% |
-| Gradient boosting | 12.1% | 24.0% |
-| Poisson regression | 12.1% | **22.8%** |
-| 7-day average | 13.6% | 24.0% |
-| Same day last week | 15.0% | 28.6% |
+| Smoothing x weekday | **11.6%** | 22.5% |
+| Poisson regression | 12.1% | **21.4%** |
+| Gradient boosting | 12.2% | 22.7% |
+| 7-day average | 13.7% | 22.6% |
+| Same day last week | 14.8% | 26.3% |
 
 - **Default: smoothing x weekday.** The ML models are close but do not beat it overall. We keep them as challengers and report this openly.
-- **Every model under-forecasts P101** (bias -8% to -14%), because the surge starts in the final week. For a detected surge, use the recent 7-day level and show three cases: fades, holds, grows.
+- **Every model under-forecasts P101** (bias -3% to -10%), because the surge starts in the final week. In that week alone, P101 error was 34% to 39%. For a detected surge, use the recent 7-day level and show three cases: fades, holds, grows.
 - Ranges come from backtest errors on 7-day totals. We will report how often actuals fall inside them.
 - Promotions: P101 is flagged as promoted on 27-28 Sep, no future calendar is supplied, and there is no overall uplift in the data. Not used as a driver; stated as a limitation.
 
@@ -109,16 +118,16 @@ Why this approach: with 20 short documents, vector databases and agents add risk
 
 ## 5. Architecture
 
-Team defaults, trimmed: **React + Tailwind**, **FastAPI**, **PostgreSQL**, run with Docker Compose. No Redis, message queue or separate ML service.
+**React + Tailwind**, **FastAPI** and **SQLite**, run locally without Docker (user decision, replacing the procedure's PostgreSQL default). The data is small and has one user, and this leaves less to fail in a live demo. No Redis, message queue or separate ML service.
 
 ```
-Workbook -> import and checks -> PostgreSQL -> forecast -> risk -> answer -> API -> UI
+Workbook -> import and checks -> SQLite -> forecast -> risk -> answer -> API -> UI
 ```
 
 ```
 backend/app/{ingest,forecast,risk,knowledge,api}/   backend/tests/
 frontend/src/        data/ (supplied files, unmodified)        docs/
-docker-compose.yml   .env.example   Makefile
+.env.example   Makefile
 ```
 
 **Tables:** `demand_inventory`, `purchase_orders`, `documents`, `data_issues`, `analysis_runs`, `forecasts`, `risk_results`, `backtest_results`.
@@ -128,23 +137,25 @@ docker-compose.yml   .env.example   Makefile
 | `GET /api/health` | Health check |
 | `GET /api/risks` | Ranked risks, with filters and supply case |
 | `GET /api/forecasts/{product}/{warehouse}` | History, forecast and range |
-| `GET /api/situation/P101` | Options, timeline, promise calculator |
+| `GET /api/situation/{product}` | Options and timeline for P101 and P108; promise calculator for P101 |
 | `POST /api/ask` | Cited answer |
 | `GET /api/evaluation`, `GET /api/data-issues` | Quality evidence |
 
-**Screens:** (1) Risk overview, (2) P101 situation, (3) Ask, (4) Evidence: model results and data issues.
+**Screens:** (1) Risk overview, (2) Product situation (P101 and P108), (3) Ask, (4) Evidence: model results and data issues.
 
 **No login in the core build.** The brief has no user roles and the app takes no business actions. This departs from the procedure's auth default. If we add decision recording, backend-enforced planner and approver roles come with it.
 
 ## 6. Build order
 
+Build in stages, not all at once: **stage 1** = tasks 1-2, **stage 2** = task 3, **stage 3** = task 4, **stage 4** = task 5, **stage 5** = task 6, **stage 6** = tasks 7-9. Stop after each stage for the user to review. Ask the user before any decision that affects the idea.
+
 | # | Task | Needs | Size | Done when |
 |---|---|---|---|---|
-| 1 | Compose, database, import, data checks | - | M | Row counts are 2,700 / 540 / 20; known issues are listed; re-import adds no duplicates |
+| 1 | Project setup, database, import, data checks | - | M | Row counts are 2,700 / 540 / 20; known issues are listed; re-import adds no duplicates |
 | 2 | **First full flow:** simple forecast -> risk -> API -> risk table | 1 | M | Browser shows the ranked list from the database |
 | 3 | Backtest, chosen model, ranges, surge cases | 2 | M | Results reproduce with one command; no future data in training |
 | 4 | Day-by-day risk with three supply cases | 2 | M | Hand-calculated examples pass |
-| 5 | P101 options and promise calculator | 4 | M | Dates and quantities match section 3 |
+| 5 | P101 and P108 options, promise calculator | 4 | M | Dates and quantities match section 3 |
 | 6 | Document search and cited answers | 4, 5 | M | Business question answered; superseded documents not used as evidence |
 | 7 | Finish four screens and all UI states | 3-6 | M | Loading, empty, error and success states work |
 | 8 | Full tests, clean start, demo reset | 7 | S | One command each; run from a fresh start |
@@ -154,7 +165,7 @@ docker-compose.yml   .env.example   Makefile
 
 | By | Must be working | If late |
 |---|---|---|
-| 1:15 | Tasks 1-2 | Drop Docker for the web app; run it locally |
+| 1:15 | Tasks 1-2 | Use a plain table; leave styling for task 7 |
 | 2:45 | Tasks 3-4 | Keep the default model; drop the ML challengers from the UI |
 | 4:00 | Tasks 5-6 | Support only the main business question |
 | 5:00 | Tasks 7-8, then **feature freeze** | Merge Evidence into the overview |
@@ -169,12 +180,12 @@ docker-compose.yml   .env.example   Makefile
 |---|---|---|
 | Demand insight | 3 | Backtest vs baselines; leakage test |
 | Shortage visibility | 4 | Unit tests: zero stock, exact cover, late PO, unconfirmed PO |
-| Actionable interpretation | 5, 6 | P101 dates, quantities, costs and approvals |
+| Actionable interpretation | 5, 6 | P101 and P108 options: dates, quantities, costs and approvals |
 | Evidence of quality | 3, 8 | WAPE, bias, range coverage, weak spots shown |
 | Trustworthy answer | 6 | About 12 test questions: right documents, valid citations, numbers match the database |
 | Limitations stated | 6, 9 | Shown in the app and README |
 
-Also tested: malformed files, unknown products (404), invalid input (422), empty results, repeated import, database unavailable, and UI -> API -> database end to end. Tests use a separate database. The brief sets no response-time target, so there is no formal load test.
+Also tested: malformed files, unknown products (404), invalid input (422), empty results, repeated import, missing database file, and UI -> API -> database end to end. Tests use a separate database. The brief sets no response-time target, so there is no formal load test.
 
 ## 8. Risks
 
@@ -183,7 +194,6 @@ Also tested: malformed files, unknown products (404), invalid input (422), empty
 | Judges expect P101 as the answer | Lead with the comparison in section 1 and show the evidence |
 | Only 7 days of surge data | Show cases and ranges, not one confident number |
 | Conservative ranking overstates gaps if normal receipts continue | Show the Routine case beside it |
-| Docker was not running when checked | Start Docker Desktop before task 1 |
 | Time overrun | Checkpoints and cut list above |
 
 ## 9. Assumptions
