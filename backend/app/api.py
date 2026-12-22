@@ -9,7 +9,7 @@ from fastapi import Depends, FastAPI, HTTPException, Path, Query
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as NotFound
 
-from app import backtest, config, db, forecast
+from app import backtest, config, db, forecast, supply
 from app.checks import CATALOGUE
 
 app = FastAPI(title="Supply risk API")
@@ -30,11 +30,10 @@ Conn = Annotated[sqlite3.Connection, Depends(connection)]
 
 
 def _run(conn: sqlite3.Connection) -> sqlite3.Row:
-    try:
-        run = conn.execute("SELECT * FROM analysis_run").fetchone()
-        conn.execute("SELECT 1 FROM range_checks LIMIT 1")  # missing if an older version made the file
-    except sqlite3.OperationalError as error:
-        raise HTTPException(503, NOT_READY) from error
+    tables = {row["name"] for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    if not tables.issuperset(db.TABLES):  # empty, or made by an older version
+        raise HTTPException(503, NOT_READY)
+    run = conn.execute("SELECT * FROM analysis_run").fetchone()
     if run is None:
         raise HTTPException(503, NOT_READY)
     return run
@@ -59,8 +58,10 @@ def risks(
     if product and not any(row["product_id"] == product for row in rows):
         raise HTTPException(404, f"Product {product} is not in the data.")
 
+    by_case = _supply(conn)
     groups: dict[str, list[dict]] = {}
     for row in rows:
+        row["supply"] = by_case[row["product_id"], row["warehouse_id"]]
         groups.setdefault(row.pop("product_id"), []).append(row)
     products = [
         {
@@ -68,6 +69,7 @@ def risks(
             "short_units": sum(w["short_units"] for w in warehouses),
             "short_value_inr": sum(w["short_value_inr"] for w in warehouses),
             "stock": sum(w["stock"] for w in warehouses),
+            "short_by_supply": {c: sum(w["supply"][c]["short_units"] for w in warehouses) for c in supply.CASES},
             "warehouses": [w for w in warehouses if level in (None, w["level"])],
         }
         for product_id, warehouses in groups.items()
@@ -86,8 +88,26 @@ def risks(
         "shortage_days": config.SHORTAGE_DAYS,
         "forecast_days": config.FORECAST_DAYS,
         "priority_order": order if known else None,
+        "supply_cases": [{"id": c, "name": name, "meaning": meaning} for c, (name, meaning) in supply.CASES.items()],
         "products": products,
     }
+
+
+def _supply(conn: sqlite3.Connection) -> dict[tuple[str, str], dict[str, dict]]:
+    """For each product and warehouse: the result, deliveries and runway bars in each supply case."""
+    found: dict[tuple[str, str], dict[str, dict]] = {}
+
+    def rows(sql: str):
+        for row in map(dict, conn.execute(sql)):
+            yield (row.pop("product_id"), row.pop("warehouse_id")), row.pop("supply"), row
+
+    for pair, case, row in rows("SELECT * FROM supply_results"):
+        found.setdefault(pair, {})[case] = row | {"arrivals": [], "bars": []}
+    for pair, case, row in rows("SELECT * FROM supply_arrivals ORDER BY date"):
+        found[pair][case]["arrivals"].append(row)
+    for pair, case, row in rows("SELECT * FROM runway_bars ORDER BY start_day"):
+        found[pair][case]["bars"].append({"start": row["start_day"], "end": row["end_day"], "sure": bool(row["sure"])})
+    return found
 
 
 @app.get("/api/data-issues")
@@ -135,6 +155,9 @@ def forecasts(conn: Conn, product: Annotated[str, Path(pattern=r"^P\d{3}$")]) ->
         "jump_ratio": jump["ratio"] if jump else None,
         "case_meanings": forecast.CASES if jump else {},
         "warehouses": warehouses,
+        "undelivered_orders": [dict(row) for row in conn.execute(
+            "SELECT * FROM undelivered_orders WHERE product_id = ? "
+            "ORDER BY expected_by IS NULL, expected_by, promised_date", (product,))],
     }
 
 
@@ -166,6 +189,8 @@ def evaluation(conn: Conn) -> dict:
         "range_share": round(backtest.RANGE[1] - backtest.RANGE[0], 2),
         "range": _range_check(conn),
         "jumped": jumped,
+        "weekly_deliveries": {
+            "right": run["weekly_right"], "checked": run["weekly_checked"], "size_error": run["weekly_size_error"]},
     }
 
 

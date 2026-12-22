@@ -1,8 +1,9 @@
 import { useState } from "react";
 import type { Level, PriorityOrder, ProductRisk, Risks } from "./api";
-import { addDays, day, describeEnd, lowerFirst, units } from "./format";
+import { addDays, day, describeEnd, units } from "./format";
 import { Link } from "./router";
-import { CertaintyRow, Headline, Num, Th } from "./ui";
+import { RunwayBar, RunwayDates, RunwayLegend } from "./Runway";
+import { Headline, Th } from "./ui";
 
 const LEVEL_STYLE: Record<Level, string> = {
   Critical: "font-semibold text-red",
@@ -15,10 +16,12 @@ const COUNT_WORDS = ["no", "one", "two", "three", "four", "five"];
 
 export function RiskOverview({ risks }: { risks: Risks }) {
   const [showAll, setShowAll] = useState(false);
+  const [supplyId, setSupplyId] = useState(risks.supply_cases[0]?.id);
   const { products, priority_order: order } = risks;
   const top = products[0];
+  const supply = risks.supply_cases.find((c) => c.id === supplyId);
 
-  if (!top) {
+  if (!top || !supply) {
     return (
       <>
         <h1 className="text-2xl font-medium">No products to show</h1>
@@ -32,7 +35,6 @@ export function RiskOverview({ risks }: { risks: Risks }) {
     (p) => p === priority || p.warehouses.some((w) => w.level === "Critical"),
   );
   const shown = showAll ? products : urgent;
-  const from = day(addDays(risks.as_of, 1));
   const to = day(addDays(risks.as_of, risks.shortage_days));
 
   return (
@@ -41,108 +43,141 @@ export function RiskOverview({ risks }: { risks: Risks }) {
         {describeTop(top, risks.shortage_days)}
       </Headline>
 
-      <div className="mt-5 flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
-        <p className="text-slate">
-          Shortages over the next {risks.shortage_days} days, {from} to {to}, if nothing new arrives
-        </p>
-        <fieldset className="flex gap-5">
-          <legend className="sr-only">Products to show</legend>
-          <Choice label="Critical and priority" checked={!showAll} onChange={() => setShowAll(false)} />
-          <Choice label={`All ${products.length} products`} checked={showAll} onChange={() => setShowAll(true)} />
-        </fieldset>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-x-8 gap-y-2">
+        <Choices
+          label="Deliveries"
+          name="supply"
+          options={risks.supply_cases.map((c) => [c.id, c.name])}
+          value={supply.id}
+          onChange={setSupplyId}
+        />
+        <Choices
+          label="Products to show"
+          name="products"
+          options={[["urgent", "Critical and priority"], ["all", `All ${products.length} products`]]}
+          value={showAll ? "all" : "urgent"}
+          onChange={(value) => setShowAll(value === "all")}
+        />
       </div>
+      <p className="mt-1 text-slate">{supply.meaning} {describeSupply(top, products, supply.id)}</p>
 
       <div className="mt-2 overflow-x-auto bg-paper px-5 pb-2">
-        <table className="w-full min-w-[46rem] border-collapse">
-          <caption className="sr-only">Shortage risk by product and warehouse, largest shortage first</caption>
-          <colgroup>
-            <col className="w-[21%]" />
-            <col className="w-[14%]" />
-            <col className="w-[13%]" />
-            <col className="w-[15%]" />
-            <col className="w-[12%]" />
-            <col className="w-[14%]" />
-            <col className="w-[11%]" />
-          </colgroup>
+        <table className="w-full min-w-[56rem] border-collapse">
+          <caption className="sr-only">
+            How long stock lasts by product and warehouse. {supply.name}. Largest shortage first.
+          </caption>
           <thead className="text-slate">
-            <CertaintyRow labels={2} estimates={4} />
-            <tr className="text-left">
+            <tr className="text-left align-bottom">
               <Th>Product</Th>
               <Th>Warehouse</Th>
               <Th right>Stock today</Th>
-              <Th right>Expected orders</Th>
-              <Th right>Short by</Th>
+              <th scope="col" className="w-[42%] px-3 pt-2 pb-1 font-medium">
+                <span className="sr-only">Days covered</span>
+                <RunwayDates asOf={risks.as_of} days={risks.forecast_days} week={risks.shortage_days} />
+              </th>
               <Th right>Lasts through</Th>
-              <th scope="col" className="px-3 py-2 font-medium">Level</th>
+              <Th right>Short by {to}</Th>
+              <th scope="col" className="py-2 pl-3 font-medium">Level</th>
             </tr>
           </thead>
           {shown.map((product) => (
             <ProductRows
               key={product.product_id}
               product={product}
+              supplyId={supply.id}
               order={product === priority ? order : null}
-              forecastDays={risks.forecast_days}
+              risks={risks}
             />
           ))}
         </table>
       </div>
 
-      <div className="mt-3 text-slate">
-        <p>Expected orders: {lowerFirst(risks.method)}.</p>
-        <p>Critical means under 2 days of stock, High under 7, Watch under 14.</p>
+      <div className="mt-3 space-y-1 text-slate">
+        <RunwayLegend
+          deliveries={supply.id !== "none"}
+          due={priority && order ? `${order.product_id} order due ${day(order.due_by)}${order.due_by_is_assumed ? ", assumed" : ""}` : null}
+        />
+        <p>Critical means under 2 days of stock, High under 7, Watch under 14. The order of products does not change with deliveries.</p>
       </div>
     </section>
   );
 }
 
-function ProductRows({
-  product,
-  order,
-  forecastDays,
-}: {
+function ProductRows({ product, supplyId, order, risks }: {
   product: ProductRisk;
+  supplyId: string;
   order: PriorityOrder | null;
-  forecastDays: number;
+  risks: Risks;
 }) {
+  const short = product.short_by_supply[supplyId]!;
   return (
     <tbody className="border-t-2 border-ink">
-      {product.warehouses.map((row, index) => (
-        <tr key={row.warehouse_id} className={index ? "border-t border-line" : ""}>
-          {index === 0 && (
-            <th scope="rowgroup" rowSpan={product.warehouses.length} className="py-1 pr-3 text-left align-top">
-              <Link
-                href={`/products/${product.product_id}`}
-                className="text-2xl font-semibold text-petrol underline decoration-1 underline-offset-4"
-              >
-                {product.product_id}
-              </Link>
-              <span className="block font-normal">
-                {product.short_units > 0 ? `${units(product.short_units)} short` : "No shortage this week"}
-              </span>
-              {order && (
-                <span className="block font-normal text-slate">Priority order, {order.source}</span>
-              )}
-            </th>
-          )}
-          <td className="py-1 pr-3">{row.warehouse_id}</td>
-          <Num>{units(row.stock)}</Num>
-          <Num>{units(row.expected_orders)}</Num>
-          <Num strong={row.short_units > 0}>{row.short_units > 0 ? units(row.short_units) : "None"}</Num>
-          <Num>{describeEnd(row, forecastDays)}</Num>
-          <td className={`px-3 py-1 ${LEVEL_STYLE[row.level]}`}>{row.level}</td>
-        </tr>
-      ))}
+      {product.warehouses.map((row, index) => {
+        const result = row.supply[supplyId]!;
+        return (
+          <tr key={row.warehouse_id} className={index ? "border-t border-line" : ""}>
+            {index === 0 && (
+              <th scope="rowgroup" rowSpan={product.warehouses.length} className="pr-3 text-left align-top">
+                <Link
+                  href={`/products/${product.product_id}`}
+                  className="text-2xl font-semibold text-petrol underline decoration-1 underline-offset-4"
+                >
+                  {product.product_id}
+                </Link>
+                <span className="block font-normal">{short > 0 ? `${units(short)} short` : "No shortage"}</span>
+                {order && <span className="block font-normal whitespace-nowrap text-slate">Order due {day(order.due_by)}</span>}
+              </th>
+            )}
+            <td className="pr-3 whitespace-nowrap">{row.warehouse_id}</td>
+            <td className="px-3 text-right">{units(row.stock)}</td>
+            <td className="px-3">
+              <RunwayBar
+                result={result}
+                asOf={risks.as_of}
+                days={risks.forecast_days}
+                week={risks.shortage_days}
+                due={order?.due_by ?? null}
+              />
+            </td>
+            <td className="px-3 text-right whitespace-nowrap">{describeEnd(result, risks.forecast_days)}</td>
+            <td className={`px-3 text-right ${result.short_units > 0 ? "font-semibold" : ""}`}>
+              {result.short_units > 0 ? units(result.short_units) : "None"}
+            </td>
+            <td className={`pl-3 ${LEVEL_STYLE[result.level]}`}>{result.level}</td>
+          </tr>
+        );
+      })}
     </tbody>
   );
 }
 
-function Choice({ label, checked, onChange }: { label: string; checked: boolean; onChange: () => void }) {
+function Choices({ label, name, options, value, onChange }: {
+  label: string;
+  name: string;
+  options: [string, string][];
+  value: string;
+  onChange: (value: string) => void;
+}) {
   return (
-    <label className="flex cursor-pointer items-center gap-2">
-      <input type="radio" name="products" checked={checked} onChange={onChange} className="size-4 accent-petrol" />
-      {label}
-    </label>
+    <fieldset className="flex flex-wrap gap-x-5 gap-y-1">
+      <legend className="sr-only">{label}</legend>
+      {options.map(([id, text]) => (
+        <label key={id} className="flex cursor-pointer items-center gap-2">
+          <input type="radio" name={name} checked={id === value} onChange={() => onChange(id)} className="size-4 accent-petrol" />
+          {text}
+        </label>
+      ))}
+    </fieldset>
   );
+}
+
+/** Say whether deliveries change the main finding. */
+function describeSupply(top: ProductRisk, products: ProductRisk[], supplyId: string): string {
+  if (supplyId === "none" || top.short_units <= 0) return "";
+  const worst = products.reduce((a, b) => (b.short_by_supply[supplyId]! > a.short_by_supply[supplyId]! ? b : a), top);
+  const short = worst.short_by_supply[supplyId]!;
+  if (short <= 0) return "No product would then run short this week.";
+  return `${worst.product_id} is ${worst === top ? "still" : "then"} the most short, by about ${units(short)} units.`;
 }
 
 function describeTop(top: ProductRisk, days: number): string {

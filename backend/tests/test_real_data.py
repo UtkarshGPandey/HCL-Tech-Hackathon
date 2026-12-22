@@ -3,8 +3,10 @@
 from collections import Counter
 
 import pytest
+from fastapi.testclient import TestClient
 
 from app import backtest, config, pipeline
+from app.api import app
 from app.checks import find_issues
 from app.forecast import METHOD, jumps, order_table
 from app.ingest import read_workbook
@@ -48,3 +50,16 @@ def test_only_p101_has_jumped_and_only_at_the_end():
     found = {str(orders.index[n - 1].date()): list(jumps(orders.iloc[:n])) for n in range(35, len(orders) + 1)}
     assert {day: names for day, names in found.items() if names} == {
         "2026-09-25": ["P101"], "2026-09-26": ["P101"], "2026-09-27": ["P101"], "2026-09-28": ["P101"]}
+
+
+def test_supply_cases_match_the_pitch(database, monkeypatch):
+    pipeline.run(DATASET, database)
+    monkeypatch.setenv("DATABASE_PATH", str(database))
+    client = TestClient(app)
+    products = client.get("/api/risks").json()["products"]
+    short = {p["product_id"]: [round(p["short_by_supply"][c]) for c in ("none", "orders", "weekly")] for p in products}
+    assert (short["P108"], short["P109"], short["P101"]) == ([867, 867, 305], [838, 525, 246], [0, 0, 0])
+    for case in ("none", "orders", "weekly"):  # P108 is the most short whatever arrives
+        assert max(products, key=lambda p: p["short_by_supply"][case])["product_id"] == "P108"
+    weekly = client.get("/api/evaluation").json()["weekly_deliveries"]
+    assert (weekly["right"], weekly["checked"], round(weekly["size_error"], 2)) == (175, 180, 0.17)

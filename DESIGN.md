@@ -4,7 +4,7 @@ How the app looks and how we walk through it in the demo. Used with the `fronten
 
 ## The main idea: the stock runway
 
-A planner's real question is "what runs out before help arrives?" So the main picture is a 14-day timeline. Each row is one product in one warehouse, and the bar shows how long its stock lasts if nothing new arrives. The end of the bar is an estimate, so it is hatched from the earliest to the latest likely date.
+A planner's real question is "what runs out before help arrives?" So the main picture is a 14-day timeline. Each row is one product in one warehouse, and the bar shows how long its stock lasts. The solid part is covered by today's stock even if orders are high. The hatched part needs low orders or a delivery. The planner can switch between nothing arriving, open orders arriving and weekly deliveries continuing.
 
 It is the one bold element in the app. Everything around it stays quiet.
 

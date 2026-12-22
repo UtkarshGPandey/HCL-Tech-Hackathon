@@ -30,6 +30,18 @@
   }
 }
 
+/* The one animation in the app: the runway bars draw when it opens. */
+@keyframes runway-draw {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0); }
+}
+
+@utility runway-draw {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: runway-draw 700ms ease-out;
+  }
+}
+
 /* Solid means we are sure, hatched means we are not. */
 @utility rule-sure {
   height: 5px;
@@ -43,4 +55,10 @@
     var(--color-petrol) 0 2px,
     transparent 2px 6px
   );
+}
+
+@utility fill-estimate {
+  background:
+    repeating-linear-gradient(115deg, var(--color-petrol) 0 1.5px, transparent 1.5px 5px),
+    color-mix(in srgb, var(--color-petrol) 12%, var(--color-paper));
 }

@@ -1,8 +1,8 @@
 # Implementation Plan: Supply Chain Demand & Shortage Intelligence
 
-Status: **stages 1 and 2 of 6 built.** See [HANDOFF.md](HANDOFF.md) for progress. Main story, database and LLM use were agreed with the user on 2026-12-22. See [ARCHITECTURE.md](ARCHITECTURE.md) for the simple explanation. Planning date ("today") is **Mon 2026-09-28**, the last day in the data.
+Status: **stages 1 to 3 of 6 built.** See [HANDOFF.md](HANDOFF.md) for progress. Main story, database and LLM use were agreed with the user on 2026-12-22. See [ARCHITECTURE.md](ARCHITECTURE.md) for the simple explanation. Planning date ("today") is **Mon 2026-09-28**, the last day in the data.
 
-Sources: the challenge brief (PDF, sections 1-8) and the dataset workbook (3 sheets). The forecast results in section 4.1 come from the tested pipeline (stage 2). Other figures are from the first analysis and may differ by a few units.
+Sources: the challenge brief (PDF, sections 1-8) and the dataset workbook (3 sheets). The forecast results in section 4.1 and the shortages in section 4.2 come from the tested pipeline. Other figures are from the first analysis and may differ by a few units.
 
 ## 1. Problem we will solve
 
@@ -100,13 +100,21 @@ Backtest: the last 6 separate 7-day weeks, training only on earlier days. WAPE i
 
 | Supply case | What counts |
 |---|---|
-| Conservative (used for ranking) | Stock on hand only |
-| Expected | Plus Open POs, adjusted for supplier lateness, fill rate and notices |
-| Routine | Conservative plus the usual weekly ledger receipts; sensitivity check only |
+| Nothing arrives (used for ranking) | Stock on hand only |
+| Open orders arrive | Plus Open POs: promised date plus the supplier's average delay rounded up (2 days for all six), times its average fill rate (about 95%) |
+| Weekly deliveries continue | Stock plus the usual weekly ledger receipt: same weekday, average of the last four. Sensitivity check only |
 
-Expected and Routine are never added together, to avoid double counting. Unconfirmed POs never count. Overdue Open POs are shown but do not count without a new date, except S201 P101 orders, which use the DOC-004 range.
+The last two are never added together, to avoid double counting. Unconfirmed POs never count. Open POs promised by today are shown but do not count without a new date, except S201 P101 orders, which use the longest delay in DOC-004 (12 days) while that notice is current.
 
-Risk levels: **Critical** = runs out within 2 days; **High** = within 7; **Watch** = within 14; **OK** = later. Thresholds are our assumption and live in configuration. Rank by gap units, then by value.
+| 7-day shortage | P108 | P109 | P107 | P110 |
+|---|---|---|---|---|
+| Nothing arrives | 867 | 838 | 739 | 686 |
+| Open orders arrive | 867 | 525 | 739 | 686 |
+| Weekly deliveries continue | 305 | 246 | 178 | 193 |
+
+Check on six past weeks: the weekly delivery came on the expected day in 175 of 180 cases, and its size was off by 17%. P101 at WH-SOUTH did not get its usual delivery on 23 Sep.
+
+Risk levels: **Critical** = runs out within 2 days; **High** = within 7; **Watch** = within 14; **OK** = later. Thresholds were agreed with the user; the brief does not set them. Rank by gap units, then by value.
 
 ### 4.3 Planner answer
 A fixed pipeline, not an open-ended chatbot:
@@ -137,8 +145,8 @@ frontend/src/        data/ (supplied files, unmodified)        docs/
 | Endpoint | Purpose |
 |---|---|
 | `GET /api/health` | Health check |
-| `GET /api/risks` | Ranked risks, with filters and supply case |
-| `GET /api/forecasts/{product}` | History, forecast, range and cases for each warehouse |
+| `GET /api/risks` | Ranked risks with filters, plus shortages, deliveries and runway bars in each supply case |
+| `GET /api/forecasts/{product}` | History, forecast, range and cases for each warehouse; undelivered supplier orders |
 | `GET /api/situation/{product}` | Options and timeline for P101 and P108; promise calculator for P101 |
 | `POST /api/ask` | Cited answer |
 | `GET /api/evaluation`, `GET /api/data-issues` | Quality evidence |

@@ -19,8 +19,12 @@ def database_path() -> Path:
 SHORTAGE_DAYS = 7
 FORECAST_DAYS = 14
 
-# A level applies when stock lasts fewer than this many days. Our assumption, not from the brief.
+# A level applies when stock lasts fewer than this many days. Agreed with the team; not from the brief.
 RISK_LEVELS = [("Critical", 2), ("High", 7), ("Watch", 14)]
+
+# Days of delay a supplier has reported, by supplier and product. Used only while the source
+# document is current. We plan with the longest delay.
+SUPPLIER_DELAYS = {("S201", "P101"): {"days": (8, 12), "source": "DOC-004"}}
 
 # The brief and DOC-012 say "within seven days" without an exact date. DOC-012 is dated
 # 27 Sep, so we read the deadline as 4 Oct at the latest.

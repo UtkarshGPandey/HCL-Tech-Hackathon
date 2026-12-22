@@ -27,7 +27,7 @@ test:  ## Run all tests
 	$(MAKE) -j2 test-backend test-frontend
 
 test-backend:
-	cd backend && .venv/bin/python -m pytest -q
+	cd backend && OMP_NUM_THREADS=2 .venv/bin/python -m pytest -q
 
 test-frontend:
 	cd frontend && npm test

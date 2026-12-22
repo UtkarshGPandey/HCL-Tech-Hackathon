@@ -54,6 +54,9 @@ CREATE TABLE analysis_run (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     as_of TEXT NOT NULL,
     method TEXT NOT NULL,
+    weekly_right INTEGER NOT NULL,       -- past weeks where the usual delivery came on the expected day
+    weekly_checked INTEGER NOT NULL,
+    weekly_size_error REAL NOT NULL,
     dataset_sha256 TEXT NOT NULL,
     created_at TEXT NOT NULL
 );
@@ -120,6 +123,47 @@ CREATE TABLE risk_results (
     lasts_through TEXT,                  -- last day fully covered; NULL if none or beyond the forecast
     level TEXT NOT NULL,
     PRIMARY KEY (product_id, warehouse_id)
+);
+CREATE TABLE undelivered_orders (
+    po_id TEXT PRIMARY KEY,
+    supplier_id TEXT NOT NULL,
+    product_id TEXT NOT NULL,
+    warehouse_id TEXT NOT NULL,
+    promised_date TEXT NOT NULL,
+    ordered_units INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    expected_from TEXT,
+    expected_by TEXT,                    -- NULL means we do not count this order
+    expected_units REAL,
+    note TEXT NOT NULL,
+    source TEXT
+);
+CREATE TABLE supply_results (
+    product_id TEXT NOT NULL,
+    warehouse_id TEXT NOT NULL,
+    supply TEXT NOT NULL,                -- none, orders or weekly
+    short_units REAL NOT NULL,
+    days_of_stock REAL,
+    lasts_through TEXT,
+    level TEXT NOT NULL,
+    PRIMARY KEY (product_id, warehouse_id, supply)
+);
+CREATE TABLE supply_arrivals (
+    product_id TEXT NOT NULL,
+    warehouse_id TEXT NOT NULL,
+    supply TEXT NOT NULL,
+    date TEXT NOT NULL,
+    units REAL NOT NULL,
+    PRIMARY KEY (product_id, warehouse_id, supply, date)
+);
+CREATE TABLE runway_bars (
+    product_id TEXT NOT NULL,
+    warehouse_id TEXT NOT NULL,
+    supply TEXT NOT NULL,
+    start_day REAL NOT NULL,             -- 0 is the end of today
+    end_day REAL NOT NULL,
+    sure INTEGER NOT NULL,               -- 1 if today's stock covers it even when orders are high
+    PRIMARY KEY (product_id, warehouse_id, supply, start_day)
 );
 """
 

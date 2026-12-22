@@ -19,16 +19,17 @@ export function addDays(iso: string, days: number): string {
   return date.toISOString().slice(0, 10);
 }
 
-export const percent = (share: number, digits = 0) => `${(share * 100).toFixed(digits)}%`;
+export const daysBetween = (from: string, to: string) =>
+  Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 
-export const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
+export const percent = (share: number, digits = 0) => `${(share * 100).toFixed(digits)}%`;
 
 /** The last day that stock fully covers. */
 export function describeEnd(
-  row: { stock: number; days_of_stock: number | null; lasts_through: string | null },
+  row: { days_of_stock: number | null; lasts_through: string | null },
   forecastDays: number,
 ): string {
-  if (row.stock === 0) return "Out now";
+  if (row.days_of_stock === 0) return "Out now";
   if (row.days_of_stock === null) return `Over ${forecastDays} days`;
   return row.lasts_through ? day(row.lasts_through) : "Under 1 day";
 }

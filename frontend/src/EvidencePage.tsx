@@ -18,7 +18,7 @@ export function EvidencePage() {
 }
 
 function Accuracy({ result }: { result: Evaluation }) {
-  const { methods, weeks, jumped } = result;
+  const { methods, weeks, jumped, weekly_deliveries: weekly } = result;
   const ours = methods.find((m) => m.chosen);
   if (!ours) return <h1 className="text-2xl font-medium">No accuracy results to show</h1>;
   const others = methods.filter((m) => !m.chosen);
@@ -77,6 +77,12 @@ function Accuracy({ result }: { result: Evaluation }) {
               The likely range is meant to hold {percent(result.range_share)} of results. It held{" "}
               {percent(result.range.inside / result.range.checked)} ({result.range.inside} of {result.range.checked}).
             </li>
+            {weekly.checked > 0 && (
+              <li>
+                The usual weekly delivery came on the day we expected in {weekly.right} of {weekly.checked} past checks. Its size
+                was off by about {percent(weekly.size_error)}.
+              </li>
+            )}
           </ul>
         </div>
         <div>

@@ -49,6 +49,30 @@ def test_data_issues_are_grouped(client):
     assert all(i["count"] == len(i["records"]) and i["action"] for i in issues.values())
 
 
+def test_supply_cases_for_each_warehouse(sheets, save, tmp_path, monkeypatch, client):
+    demand = sheets["Demand_Inventory"]
+    empty = (demand.Product_ID == "P108") & (demand.Warehouse_ID == "WH-NORTH")
+    demand.loc[demand.index[empty][4::7], "Units_Received"] = 30  # newest first, so the last one was 4 days ago
+    sheets["Supplier_Deliveries"].loc[len(sheets["Supplier_Deliveries"])] = [
+        "PO4", "S204", "P108", "WH-NORTH", "2026-09-20", "2026-09-29", None, 40, None, 647, "Open", None]
+    pipeline.run(save(sheets), tmp_path / "supply.db")
+    monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "supply.db"))
+    body = client.get("/api/risks").json()
+    assert [c["id"] for c in body["supply_cases"]] == ["none", "orders", "weekly"]
+    p108 = body["products"][0]
+    north = next(w for w in p108["warehouses"] if w["warehouse_id"] == "WH-NORTH")
+    assert {case: result["short_units"] for case, result in north["supply"].items()} == {
+        "none": north["short_units"], "orders": 70, "weekly": 40}  # PO4 comes after the week, 10 days late like PO3
+    assert north["supply"]["none"]["bars"] == [] == north["supply"]["none"]["arrivals"]
+    assert north["supply"]["weekly"]["arrivals"] == [
+        {"date": "2026-10-01", "units": 30}, {"date": "2026-10-08", "units": 30}]
+    assert north["supply"]["weekly"]["bars"] == [
+        {"start": 2, "end": 5, "sure": False}, {"start": 9, "end": 12, "sure": False}]
+    assert p108["short_by_supply"] == {"none": 125, "orders": 125, "weekly": 95}
+    orders = client.get("/api/forecasts/P108").json()["undelivered_orders"]
+    assert [(o["po_id"], o["expected_by"]) for o in orders] == [("PO4", "2026-10-09"), ("PO2", None)]
+
+
 def test_missing_database_says_what_to_do(client, monkeypatch, tmp_path):
     monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "none.db"))
     for path in ("/api/health", "/api/risks", "/api/data-issues"):
@@ -114,7 +138,7 @@ def test_unknown_forecasts(client, path, status):
 
 def test_database_from_an_older_version_is_not_ready(client, database):
     with sqlite3.connect(database) as conn:
-        conn.execute("DROP TABLE range_checks")
+        conn.execute("DROP TABLE runway_bars")
     assert client.get("/api/risks").status_code == 503
 
 

@@ -2,7 +2,7 @@
 
 How our Supply Chain Intelligence system works, from the Excel file to the planner's screen.
 
-Forecast and shortage numbers here match the app as of stage 2.
+Forecast and shortage numbers here match the app as of stage 3.
 
 ## 1. The idea in one minute
 
@@ -94,7 +94,19 @@ Each product and warehouse then gets a level:
 | Watch | 14 days |
 | OK | Later than that |
 
-Supplier deliveries are uncertain, so we first rank by stock on hand only. Then we show how the picture changes if open orders arrive.
+The brief does not set these limits. We chose them: 2 days is too late for any normal fix, 7 days is the week the brief asks about, and 14 days leaves room for a late supplier.
+
+Deliveries are uncertain, so we rank by stock on hand only. Then we show how the picture changes in two other cases:
+
+| If this happens | What we add to stock | P108 short | P109 short |
+|---|---|---|---|
+| Nothing arrives | Nothing | 867 | 838 |
+| Open orders arrive | Supplier orders with a likely date, a little late and a little short | 867 | 525 |
+| Weekly deliveries continue | The usual weekly delivery to each warehouse | 305 | 246 |
+
+P108 is the most short every time. It has no supplier order we can count, while P109 has three due this week.
+
+We never add the two kinds of delivery together, because they may be the same goods. In past weeks, the usual weekly delivery came on the expected day in 175 of 180 checks.
 
 ### Step 4: List options
 
@@ -126,7 +138,7 @@ This works without generative AI, so the same question always gets the same answ
 
 ## 4. What the planner sees
 
-The main picture is a **stock runway**: a 14-day timeline with one bar for each product and warehouse. The bar ends on the day the stock runs out.
+The main picture is a **stock runway**: a 14-day timeline with one bar for each product and warehouse. The bar ends when the stock runs out. A solid bar is covered by the stock we have, a hatched bar may be covered, and a thin red line means no stock.
 
 We walk through the screens in this order:
 

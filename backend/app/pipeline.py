@@ -8,10 +8,10 @@ from pathlib import Path
 
 import pandas as pd
 
-from app import backtest, config, db, forecast
+from app import backtest, config, db, forecast, supply
 from app.checks import find_issues
 from app.ingest import Dataset, IngestError, read_workbook
-from app.risk import assess
+from app.risk import assess, runway
 
 PAIR = ["Product_ID", "Warehouse_ID"]
 
@@ -24,6 +24,13 @@ def run(dataset: Path, database: Path) -> dict[str, int]:
     errors, range_checks, ranges = backtest.run(orders)
     expected = forecast.forecast_orders(orders, config.FORECAST_DAYS)
     cases = forecast.jump_cases(orders, config.FORECAST_DAYS)
+    undelivered = supply.undelivered_orders(data, today)
+    received = supply.receipt_table(data.demand)
+    arrivals = {
+        "none": {},
+        "orders": supply.order_arrivals(undelivered, today),
+        "weekly": supply.weekly_arrivals(received, config.FORECAST_DAYS),
+    }
 
     tables = {
         "demand_inventory": data.demand,
@@ -37,10 +44,13 @@ def run(dataset: Path, database: Path) -> dict[str, int]:
         "range_checks": range_checks,
         "analysis_run": pd.DataFrame([{
             "id": 1, "as_of": today, "method": forecast.METHOD,
+            **supply.check_weekly(received, backtest.WEEKS),
             "dataset_sha256": hashlib.sha256(dataset.read_bytes()).hexdigest(),
             "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         }]),
         **_risk_rows(data, expected, cases, ranges, today),
+        "undelivered_orders": undelivered,
+        **_supply_rows(data, expected, cases, ranges, arrivals, today),
     }
     with db.rebuild(database) as conn:
         for name, frame in tables.items():
@@ -88,6 +98,30 @@ def _risk_rows(data: Dataset, expected: pd.DataFrame, cases: dict, ranges: forec
             "days_of_stock": risk.days_of_stock, "lasts_through": _covered(risk, today), "level": risk.level,
         })
     return {"risk_results": pd.DataFrame(risks), "case_results": pd.DataFrame(results)}
+
+
+def _supply_rows(
+    data: Dataset, expected: pd.DataFrame, cases: dict, ranges: forecast.Ranges,
+    arrivals: dict[str, supply.Arrivals], today: pd.Timestamp,
+) -> dict:
+    results, coming, bars = [], [], []
+    for row in data.demand[data.demand.Date == today].itertuples():
+        pair, stock = (row.Product_ID, row.Warehouse_ID), int(row.Closing_Stock)
+        low, high = (expected[pair] * limit for limit in ranges.week)
+        if cases and pair in cases["Fades"]:
+            low, high = cases["Fades"][pair], cases["Grows"][pair]
+        for name, by_pair in arrivals.items():
+            key = {"product_id": pair[0], "warehouse_id": pair[1], "supply": name}
+            due = {day: units for day, units in by_pair.get(pair, {}).items() if day <= config.FORECAST_DAYS}
+            risk = assess(stock, expected[pair].tolist(), config.SHORTAGE_DAYS, due)
+            results.append(key | {"short_units": risk.short_units, "days_of_stock": risk.days_of_stock,
+                                  "lasts_through": _covered(risk, today), "level": risk.level})
+            coming += [key | {"date": today + timedelta(days=day), "units": units} for day, units in due.items()]
+            sure, maybe = runway(stock, low.tolist(), high.tolist(), due)
+            bars += [key | {"start_day": start, "end_day": end, "sure": int(is_sure)}
+                     for is_sure, periods in ((True, [sure] if sure else []), (False, maybe)) for start, end in periods]
+    return {"supply_results": pd.DataFrame(results), "supply_arrivals": pd.DataFrame(coming),
+            "runway_bars": pd.DataFrame(bars)}
 
 
 def _covered(risk, today: pd.Timestamp) -> str | None:

@@ -3,11 +3,13 @@ import { useData } from "./api";
 import { addDays, day, describeEnd, percent, units } from "./format";
 import { OrdersChart } from "./OrdersChart";
 import { goTo, Link } from "./router";
+import { SupplySection } from "./SupplySection";
 import { CertaintyRow, Headline, Loading, Num, Problem, Th } from "./ui";
 
 export function ProductPage({ productId, risks }: { productId: string; risks: Risks }) {
   const result = useData<ProductForecast>(`/api/forecasts/${encodeURIComponent(productId)}`);
-  if (!risks.products.some((p) => p.product_id === productId)) {
+  const risk = risks.products.find((p) => p.product_id === productId);
+  if (!risk) {
     return (
       <>
         <h1 className="text-2xl font-medium">There is no product called {productId}</h1>
@@ -64,6 +66,8 @@ export function ProductPage({ productId, risks }: { productId: string; risks: Ri
         {jumped ? <CaseTable product={product} /> : <WeekTable product={product} />}
       </section>
 
+      <SupplySection product={risk} risks={risks} orders={product.undelivered_orders} />
+
       <p className="mt-8">
         {priority && priority !== productId ? (
           <NextLink href={`/products/${priority}`}>Compare with {priority}</NextLink>
@@ -111,7 +115,7 @@ function CaseTable({ product }: { product: ProductForecast }) {
                 <Num>{units(w.stock)}</Num>
                 {w.cases.map((c) => (
                   <td key={c.name} className="px-3 py-1 text-right">
-                    {describeEnd({ ...c, stock: w.stock }, product.forecast_days)}
+                    {describeEnd(c, product.forecast_days)}
                     {c.short_units > 0 && <span className="block font-semibold">{units(c.short_units)} short this week</span>}
                   </td>
                 ))}

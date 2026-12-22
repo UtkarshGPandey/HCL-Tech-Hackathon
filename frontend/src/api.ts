@@ -14,11 +14,35 @@ export interface WarehouseRisk {
   days_of_stock: number | null;
   lasts_through: string | null;
   level: Level;
+  supply: Record<string, SupplyResult>;
+}
+
+/** The result for one warehouse in one supply case. */
+export interface SupplyResult {
+  short_units: number;
+  days_of_stock: number | null;
+  lasts_through: string | null;
+  level: Level;
+  arrivals: { date: string; units: number }[];
+  bars: { start: number; end: number; sure: boolean }[];
+}
+
+export interface UndeliveredOrder {
+  po_id: string;
+  supplier_id: string;
+  warehouse_id: string;
+  promised_date: string;
+  ordered_units: number;
+  expected_from: string | null;
+  expected_by: string | null;
+  note: string;
+  source: string | null;
 }
 
 export interface ProductRisk {
   product_id: string;
   short_units: number;
+  short_by_supply: Record<string, number>;
   stock: number;
   warehouses: WarehouseRisk[];
 }
@@ -36,6 +60,7 @@ export interface Risks {
   shortage_days: number;
   forecast_days: number;
   priority_order: PriorityOrder | null;
+  supply_cases: { id: string; name: string; meaning: string }[];
   products: ProductRisk[];
 }
 
@@ -48,7 +73,7 @@ export interface CaseResult {
   level: Level;
 }
 
-export interface WarehouseForecast extends WarehouseRisk {
+export interface WarehouseForecast extends Omit<WarehouseRisk, "supply"> {
   history: { date: string; orders: number | null }[];
   forecast: { date: string; units: number; low: number; high: number }[];
   cases: CaseResult[];
@@ -63,6 +88,7 @@ export interface ProductForecast {
   jump_ratio: number | null;
   case_meanings: Record<string, string>;
   warehouses: WarehouseForecast[];
+  undelivered_orders: UndeliveredOrder[];
 }
 
 export interface MethodScore {
@@ -82,6 +108,7 @@ export interface Evaluation {
     methods: (MethodScore & { last_week_error: number })[];
     range: { inside: number; checked: number };
   }[];
+  weekly_deliveries: { right: number; checked: number; size_error: number };
 }
 
 export interface DataIssue {
